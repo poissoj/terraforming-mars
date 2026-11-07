@@ -39,7 +39,7 @@
         <DeleteGameButton v-if="room.youCanDelete" class="lobby-game-delete" :isDeleting="isDeleting" @delete="emit('delete')" />
       </div>
       <!-- Watching only fits a game in progress: a finished one shows its result -->
-      <a v-else-if="room.state === 'started' && room.spectatorId" class="btn btn-rounded btn-tone-quiet lobby-game-watch" :href="'spectator?id=' + room.spectatorId"><span v-i18n>{{ room.aiTraining?.finished === true ? 'Result' : 'Watch' }}</span><HotkeyKeys :fixed="keys" /></a>
+      <a v-else-if="room.state === 'started' && room.spectatorId" class="btn btn-rounded btn-tone-quiet lobby-game-watch" :href="appUrl('spectator?id=' + room.spectatorId)"><span v-i18n>{{ room.aiTraining?.finished === true ? 'Result' : 'Watch' }}</span><HotkeyKeys :fixed="keys" /></a>
       <!-- Declined by the host: no way in, said as plain information instead of a button that does nothing -->
       <span v-else-if="room.state === 'open' && room.yourAccess === 'declined'" class="lobby-game-declined" v-i18n>Declined by the host</span>
       <!-- Removed twice before: joining asks the host first -->
@@ -70,6 +70,7 @@ import {lobbyDuration} from './lobbyDuration';
 import {lobbyIdleLevel} from './lobbyIdleLevel';
 import {lobbySetupChips} from './lobbySetupChips';
 import {continueHref} from './lobbyLinks';
+import {appUrl} from '@/client/utils/appUrl';
 import {translateText, translateTextWithParams} from '@/client/directives/i18n';
 import {glassTooltip as vGlassTooltip} from '@/client/directives/GlassTooltip';
 
