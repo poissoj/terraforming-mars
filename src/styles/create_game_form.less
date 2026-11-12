@@ -1823,3 +1823,12 @@ a.create-game-summary-chip:hover {
     background: rgba(255, 80, 80, 0.35);
   }
 }
+
+// One column: the map labels stick out far on some boards (Elysium, Vastitas Borealis, Terra Cimmeria …).
+// ScaledBoard would shrink those boards to keep the labels inside, so the same card showed different planet
+// sizes. The labels are barely readable at this width anyway; without them every board gets the same size.
+@media (max-width: @max-below-wide) {
+  .create-game-board-preview .board-caption {
+    display: none;
+  }
+}
