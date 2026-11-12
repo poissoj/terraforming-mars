@@ -1,12 +1,12 @@
 # Terraforming Mars – UI Redesign
 
-A fork of [terraforming-mars/terraforming-mars](https://github.com/terraforming-mars/terraforming-mars) with a redesigned interface, a lobby, a phone layout and AI opponents. Rules and cards are the same as in the original.
+This repository is a fork of [wrybit/terraforming-mars](https://github.com/wrybit/terraforming-mars), the UI-redesign fork of Terraforming Mars. That project is itself a fork of the original [terraforming-mars/terraforming-mars](https://github.com/terraforming-mars/terraforming-mars). The UI changes described below come from wrybit's fork; game logic and cards remain those of the original project.
 
 **[Showcase Gallery](https://tm.baiz.org/showcase-gallery/)** · screenshots of most views for desktop, tablet and phone, to see the fork before you install it.<br>
 **[Wiki](https://github.com/wrybit/terraforming-mars/wiki)** · playing, hosting and the admin pages.<br>
 **[Changelog](https://tm.baiz.org/showcase-gallery/feature-log)** · what changed, day by day.
 
-Changes from the original are merged regularly. Afterwards the affected screenshots in the Showcase Gallery are updated automatically.
+Changes from `wrybit/terraforming-mars` are merged regularly; wrybit in turn follows the original project. Afterwards the affected screenshots in the Showcase Gallery are updated automatically.
 
 ## What changes
 
@@ -112,8 +112,9 @@ The installer asks a few questions, sets up the game server and the AI and start
 
 ## Original and legal
 
-- Rules, cards and community: see the original [terraforming-mars/terraforming-mars](https://github.com/terraforming-mars/terraforming-mars).
-- Not affiliated with FryxGames, Asmodee Digital or Steam. The board game is great, please buy it.
+- UI redesign: [wrybit/terraforming-mars](https://github.com/wrybit/terraforming-mars), the fork this repository is based on.
+- Game rules, cards, community and how to play: see the original [terraforming-mars/terraforming-mars](https://github.com/terraforming-mars/terraforming-mars) and [its wiki](https://github.com/terraforming-mars/terraforming-mars/wiki).
+- Not affiliated with FryxGames, Asmodee Digital or Steam. The board game is great – please buy it.
 
 ## License
 
