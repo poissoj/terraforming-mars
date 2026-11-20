@@ -2723,5 +2723,9 @@
   "Own": "Propri",
   "hidden vp": "PV nascosti",
   "Nobody sees victory points before the end of the game, not even their own.": "Nessuno vede i PV fino alla fine della partita, nemmeno i propri.",
-  "Search milestones and awards": "Cerca traguardi e riconoscimenti"
+  "Search milestones and awards": "Cerca traguardi e riconoscimenti",
+  "Browser notifications": "Notifiche del browser",
+  "Notifications are off for this browser.": "Le notifiche sono disattivate per questo browser.",
+  "Notifications are blocked in the browser settings for this site.": "Le notifiche sono bloccate nelle impostazioni del browser per questo sito.",
+  "Notifications are enabled for this browser.": "Le notifiche sono attive per questo browser."
 }

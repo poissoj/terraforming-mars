@@ -2413,5 +2413,9 @@
   "Own": "Свои",
   "hidden vp": "Скрити ТП",
   "Nobody sees victory points before the end of the game, not even their own.": "Никой не вижда ТП до края на играта, дори своите.",
-  "Search milestones and awards": "Търсене на етапи и награди"
+  "Search milestones and awards": "Търсене на етапи и награди",
+  "Browser notifications": "Известия на браузъра",
+  "Notifications are off for this browser.": "Известията са изключени за този браузър.",
+  "Notifications are blocked in the browser settings for this site.": "Известията са блокирани в настройките на браузъра за този сайт.",
+  "Notifications are enabled for this browser.": "Известията са разрешени за този браузър."
 }

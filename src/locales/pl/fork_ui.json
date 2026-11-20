@@ -2261,5 +2261,9 @@
   "Own": "Własne",
   "hidden vp": "Ukryte PZ",
   "Nobody sees victory points before the end of the game, not even their own.": "Nikt nie widzi PZ do końca gry, nawet własnych.",
-  "Search milestones and awards": "Szukaj kamieni milowych i nagród"
+  "Search milestones and awards": "Szukaj kamieni milowych i nagród",
+  "Browser notifications": "Powiadomienia przeglądarki",
+  "Notifications are off for this browser.": "Powiadomienia są wyłączone dla tej przeglądarki.",
+  "Notifications are blocked in the browser settings for this site.": "Powiadomienia są zablokowane w ustawieniach przeglądarki dla tej witryny.",
+  "Notifications are enabled for this browser.": "Powiadomienia są włączone dla tej przeglądarki."
 }

@@ -1828,5 +1828,9 @@
   "Own": "Egne",
   "hidden vp": "Skjulte seierspoeng",
   "Nobody sees victory points before the end of the game, not even their own.": "Ingen ser seierspoeng før spillet er slutt, heller ikke sine egne.",
-  "Search milestones and awards": "Søk etter milepæler og priser"
+  "Search milestones and awards": "Søk etter milepæler og priser",
+  "Browser notifications": "Nettleservarsler",
+  "Notifications are off for this browser.": "Varsler er slått av for denne nettleseren.",
+  "Notifications are blocked in the browser settings for this site.": "Varsler er blokkert i nettleserinnstillingene for dette nettstedet.",
+  "Notifications are enabled for this browser.": "Varsler er slått på for denne nettleseren."
 }

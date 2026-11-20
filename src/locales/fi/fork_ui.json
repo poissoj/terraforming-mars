@@ -1463,5 +1463,9 @@
   "Own": "Omat",
   "hidden vp": "piilotetut VP",
   "Nobody sees victory points before the end of the game, not even their own.": "Kukaan ei näe VP:itä ennen pelin loppua, ei edes omiaan.",
-  "Search milestones and awards": "Etsi virstanpylväitä ja palkintoja"
+  "Search milestones and awards": "Etsi virstanpylväitä ja palkintoja",
+  "Browser notifications": "Selaimen ilmoitukset",
+  "Notifications are off for this browser.": "Ilmoitukset ovat pois päältä tässä selaimessa.",
+  "Notifications are blocked in the browser settings for this site.": "Ilmoitukset on estetty selaimen asetuksissa tälle sivustolle.",
+  "Notifications are enabled for this browser.": "Ilmoitukset ovat käytössä tässä selaimessa."
 }

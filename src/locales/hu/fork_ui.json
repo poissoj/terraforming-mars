@@ -1647,5 +1647,9 @@
   "Own": "Saját",
   "hidden vp": "Rejtett GyP",
   "Nobody sees victory points before the end of the game, not even their own.": "A játék végéig senki sem látja a GyP-t, a sajátját sem.",
-  "Search milestones and awards": "Mérföldkövek és díjak keresése"
+  "Search milestones and awards": "Mérföldkövek és díjak keresése",
+  "Browser notifications": "Böngészőértesítések",
+  "Notifications are off for this browser.": "Az értesítések ki vannak kapcsolva ebben a böngészőben.",
+  "Notifications are blocked in the browser settings for this site.": "Az értesítések le vannak tiltva a böngésző beállításaiban ehhez az oldalhoz.",
+  "Notifications are enabled for this browser.": "Az értesítések engedélyezve vannak ebben a böngészőben."
 }

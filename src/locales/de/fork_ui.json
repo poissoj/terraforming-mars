@@ -1224,5 +1224,9 @@
   "Own": "Eigene",
   "hidden vp": "SP verdeckt",
   "Nobody sees victory points before the end of the game, not even their own.": "Bis zum Spielende sieht niemand Siegpunkte, auch nicht die eigenen.",
-  "Search milestones and awards": "Meilensteine und Auszeichnungen suchen"
+  "Search milestones and awards": "Meilensteine und Auszeichnungen suchen",
+  "Browser notifications": "Browser-Benachrichtigungen",
+  "Notifications are off for this browser.": "Benachrichtigungen sind für diesen Browser ausgeschaltet.",
+  "Notifications are blocked in the browser settings for this site.": "Benachrichtigungen sind in den Browsereinstellungen für diese Website blockiert.",
+  "Notifications are enabled for this browser.": "Benachrichtigungen sind für diesen Browser aktiviert."
 }

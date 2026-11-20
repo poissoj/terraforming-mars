@@ -1514,5 +1514,9 @@
   "Own": "Les siens",
   "hidden vp": "PV cachés",
   "Nobody sees victory points before the end of the game, not even their own.": "Personne ne voit les PV avant la fin de la partie, pas même les siens.",
-  "Search milestones and awards": "Chercher objectifs et récompenses"
+  "Search milestones and awards": "Chercher objectifs et récompenses",
+  "Browser notifications": "Notifications du navigateur",
+  "Notifications are off for this browser.": "Les notifications sont désactivées pour ce navigateur.",
+  "Notifications are blocked in the browser settings for this site.": "Les notifications sont bloquées dans les réglages du navigateur pour ce site.",
+  "Notifications are enabled for this browser.": "Les notifications sont activées pour ce navigateur."
 }

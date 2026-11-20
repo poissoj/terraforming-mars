@@ -1622,5 +1622,9 @@
   "Own": "Власні",
   "hidden vp": "Приховані ПО",
   "Nobody sees victory points before the end of the game, not even their own.": "До кінця гри ніхто не бачить ПО, навіть свої.",
-  "Search milestones and awards": "Пошук етапів і нагород"
+  "Search milestones and awards": "Пошук етапів і нагород",
+  "Browser notifications": "Сповіщення браузера",
+  "Notifications are off for this browser.": "Сповіщення вимкнено для цього браузера.",
+  "Notifications are blocked in the browser settings for this site.": "Сповіщення заблоковано в налаштуваннях браузера для цього сайту.",
+  "Notifications are enabled for this browser.": "Сповіщення увімкнено для цього браузера."
 }

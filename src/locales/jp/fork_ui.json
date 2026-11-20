@@ -1839,5 +1839,9 @@
   "Own": "自分",
   "hidden vp": "VP非表示",
   "Nobody sees victory points before the end of the game, not even their own.": "ゲーム終了まで誰もVPを見られません（自分のVPも含む）。",
-  "Search milestones and awards": "マイルストーンとアワードを検索"
+  "Search milestones and awards": "マイルストーンとアワードを検索",
+  "Browser notifications": "ブラウザの通知",
+  "Notifications are off for this browser.": "このブラウザの通知はオフです。",
+  "Notifications are blocked in the browser settings for this site.": "このサイトの通知はブラウザの設定でブロックされています。",
+  "Notifications are enabled for this browser.": "このブラウザの通知は有効です。"
 }
