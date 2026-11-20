@@ -106,33 +106,13 @@
             </section>
           </Teleport>
           <Teleport :to="columnTarget('board')">
-            <section class="create-game-card" :style="cardStyle('board')">
+            <section class="create-game-card create-game-card--board" :class="{'create-game-card--board--flex': playersCount > 1}" :style="cardStyle('board')">
               <div class="create-game-card-head"><h2 v-i18n>Board</h2></div>
-              <!-- Chance first: with a random board the board chips below pick the pool it draws from -->
-              <div class="create-game-subhead" v-i18n>Random</div>
-              <OptionRow label="Random board">
-                <SwitchInput v-model="randomBoard" />
-              </OptionRow>
-              <SegmentedControl v-if="randomBoard" v-model="randomBoardScope" :options="RANDOM_BOARD_OPTIONS" />
-              <OptionRow label="Randomize board tiles" :aiCan="aiCan('option', 'shuffleMapOption')" :href="wikiUrls.randomizeBoardTiles">
-                <SwitchInput v-model="shuffleMapOption" />
-              </OptionRow>
-              <template v-for="group in boardGroups" :key="group.title">
-                <!-- Fan-made can be closed; closed, a chosen fan board stands behind the title -->
-                <CollapsibleSection variant="subhead" :title="group.title" :collapsible="group.fan" storageKey="fanBoards" :changed="group.fan ? fanBoardNote : undefined">
-                  <div class="create-game-chip-grid">
-                    <ChoiceChip v-for="boardName in group.boards" :key="boardName"
-                      :label="boardName" capitalized :selected="boards.includes(boardName)" :aiCan="aiCan('board', boardName)"
-                      @select="selectBoard(boardName)">
-                      <template #icon><span :class="getBoardColorClass(boardName)"></span></template>
-                      <span v-if="ALPHA_BOARDS.includes(boardName)" class="create-game-alpha" :title="$t('Alpha — work in progress')">α</span>
-                    </ChoiceChip>
-                  </div>
-                </CollapsibleSection>
-              </template>
+              <!-- The card shows the current board; every choice lives in the popup (BoardPopup.vue) -->
+              <BoardSelector class="create-game-board-selector" v-model:boards="boards" v-model:shuffleMap="shuffleMapOption" :label="false" :boardName="boards.length > 1 ? drawnBoard : undefined" />
               <!-- Exactly the board the game gets (same board seed); a cloned game brings its own board -->
               <CreateGameBoardPreview v-if="!seededGame" :config="boardPreviewConfig" :isRandom="randomBoard || shuffleMapOption" :showBoardName="randomBoard"
-                :boardColorClass="getBoardColorClass" @reroll="boardSeed = Math.random()" @drawn="onBoardDrawn" @goals="boardGoals = $event" />
+                :fitHeight="columnCount > 1 && playersCount > 1" @reroll="boardSeed = Math.random()" @drawn="onBoardDrawn" @goals="boardGoals = $event" />
             </section>
           </Teleport>
           <Teleport :to="columnTarget('setup')">
@@ -147,10 +127,7 @@
               <OptionRow v-if="expansions.ceo" label="Starting CEOs" iconClass="expansion-icon-ceo">
                 <NumberStepper v-model="startingCeos" :min="1" :max="6" />
               </OptionRow>
-              <div v-if="expansions.prelude || playersCount > 1" class="create-game-divider"></div>
-              <OptionRow v-if="expansions.prelude" label="Merger" :aiCan="aiCan('option', 'twoCorpsVariant')" iconClass="expansion-icon-prelude" :href="wikiUrls.merger">
-                <SwitchInput v-model="twoCorpsVariant" />
-              </OptionRow>
+              <div v-if="playersCount > 1" class="create-game-divider"></div>
               <template v-if="playersCount > 1">
                 <OptionRow label="Draft variant" :aiCan="aiCan('option', 'draftVariant')"><SwitchInput v-model="draftVariant" /></OptionRow>
                 <OptionRow label="Initial Draft variant" :aiCan="aiCan('option', 'initialDraftVariant')" :href="wikiUrls.initialDraft"><SwitchInput v-model="initialDraft" /></OptionRow>
@@ -159,57 +136,61 @@
                   <OptionRow v-if="expansions.ceo" label="CEO Draft" :aiCan="aiCan('option', 'ceosDraftVariant')" sub><SwitchInput v-model="ceosDraftVariant" /></OptionRow>
                 </template>
               </template>
+              <OptionRow label="World Government Terraforming" :aiCan="aiCan('option', 'solarPhaseOption')" :href="wikiUrls.worldGovernmentTerraforming">
+                <SwitchInput v-model="solarPhaseOption" />
+              </OptionRow>
             </section>
           </Teleport>
           <Teleport :to="columnTarget('rules')">
             <section class="create-game-card" :style="cardStyle('rules')">
-              <div class="create-game-card-head"><h2 v-i18n>House-rule variants &amp; pace</h2></div>
-              <OptionRow label="World Government Terraforming" :aiCan="aiCan('option', 'solarPhaseOption')" :href="wikiUrls.worldGovernmentTerraforming">
-                <SwitchInput v-model="solarPhaseOption" />
-              </OptionRow>
-              <OptionRow v-if="playersCount === 1" label="63 TR solo mode" :aiCan="aiCan('option', 'soloTR')" :href="wikiUrls.trSoloMode">
-                <SwitchInput v-model="soloTR" />
-              </OptionRow>
-              <OptionRow label="Allow undo" :href="wikiUrls.allowUndo"><SwitchInput v-model="undoOption" /></OptionRow>
-              <div v-if="undoOption" class="create-game-note">
-                <span v-i18n>Undo is now in best effort support.</span>
-                <span v-i18n>No effort will be spent to fix it.</span>
-                <InfoLink href="https://github.com/terraforming-mars/terraforming-mars/discussions/7647" />
-              </div>
-              <OptionRow label="Show timers"><SwitchInput v-model="showTimers" /></OptionRow>
-              <template v-if="playersCount > 1">
-                <OptionRow label="Show real-time VP" :href="wikiUrls.showRealtimeVP">
-                  <select v-model="showVP" class="create-game-select" :aria-label="$t('Show real-time VP')">
-                    <option v-for="option in SHOW_VP_OPTIONS" :key="option.value" :value="option.value">{{ $t(option.label) }}</option>
-                  </select>
+              <CollapsibleSection title="House-rule variants & pace" storageKey="houseRules" :changed="houseRulesNote">
+                <OptionRow v-if="expansions.prelude" label="Merger" :aiCan="aiCan('option', 'twoCorpsVariant')" iconClass="expansion-icon-prelude" :href="wikiUrls.merger">
+                  <SwitchInput v-model="twoCorpsVariant" />
                 </OptionRow>
-                <div v-if="showVP === 'none'" class="create-game-note">
-                  <span v-i18n>Nobody sees victory points before the end of the game, not even their own.</span>
+                <OptionRow v-if="playersCount === 1" label="63 TR solo mode" :aiCan="aiCan('option', 'soloTR')" :href="wikiUrls.trSoloMode">
+                  <SwitchInput v-model="soloTR" />
+                </OptionRow>
+                <OptionRow label="Allow undo" :href="wikiUrls.allowUndo"><SwitchInput v-model="undoOption" /></OptionRow>
+                <div v-if="undoOption" class="create-game-note">
+                  <span v-i18n>Undo is now in best effort support.</span>
+                  <span v-i18n>No effort will be spent to fix it.</span>
+                  <InfoLink href="https://github.com/terraforming-mars/terraforming-mars/discussions/7647" />
                 </div>
-                <OptionRow label="Fast mode" :href="wikiUrls.fastMode"><SwitchInput v-model="fastModeOption" /></OptionRow>
-              </template>
-              <OptionRow label="Escape Velocity" iconClass="expansion-icon-escape-velocity" :href="wikiUrls.escapeVelocity">
-                <SwitchInput v-model="escapeVelocityMode" />
-              </OptionRow>
-              <template v-if="escapeVelocityMode">
-                <div class="create-game-option create-game-option--sub">
-                  <span v-i18n>After</span>
-                  <NumberStepper v-model="escapeVelocityThreshold" :min="0" :max="180" :step="5" />
-                  <span v-i18n>min</span>
-                </div>
-                <div class="create-game-option create-game-option--sub">
-                  <span v-i18n>Plus</span>
-                  <NumberStepper v-model="escapeVelocityBonusSeconds" :min="1" :max="10" />
-                  <span v-i18n>seconds per action</span>
-                </div>
-                <div class="create-game-option create-game-option--sub">
-                  <span v-i18n>Reduce</span>
-                  <NumberStepper v-model="escapeVelocityPenalty" :min="1" :max="10" />
-                  <span v-i18n>VP every</span>
-                  <NumberStepper v-model="escapeVelocityPeriod" :min="1" :max="10" />
-                  <span v-i18n>min</span>
-                </div>
-              </template>
+                <OptionRow label="Show timers"><SwitchInput v-model="showTimers" /></OptionRow>
+                <template v-if="playersCount > 1">
+                  <OptionRow label="Show real-time VP" :href="wikiUrls.showRealtimeVP">
+                    <select v-model="showVP" class="create-game-select" :aria-label="$t('Show real-time VP')">
+                      <option v-for="option in SHOW_VP_OPTIONS" :key="option.value" :value="option.value">{{ $t(option.label) }}</option>
+                    </select>
+                  </OptionRow>
+                  <div v-if="showVP === 'none'" class="create-game-note">
+                    <span v-i18n>Nobody sees victory points before the end of the game, not even their own.</span>
+                  </div>
+                  <OptionRow label="Fast mode" :href="wikiUrls.fastMode"><SwitchInput v-model="fastModeOption" /></OptionRow>
+                </template>
+                <OptionRow label="Escape Velocity" iconClass="expansion-icon-escape-velocity" :href="wikiUrls.escapeVelocity">
+                  <SwitchInput v-model="escapeVelocityMode" />
+                </OptionRow>
+                <template v-if="escapeVelocityMode">
+                  <div class="create-game-option create-game-option--sub">
+                    <span v-i18n>After</span>
+                    <NumberStepper v-model="escapeVelocityThreshold" :min="0" :max="180" :step="5" />
+                    <span v-i18n>min</span>
+                  </div>
+                  <div class="create-game-option create-game-option--sub">
+                    <span v-i18n>Plus</span>
+                    <NumberStepper v-model="escapeVelocityBonusSeconds" :min="1" :max="10" />
+                    <span v-i18n>seconds per action</span>
+                  </div>
+                  <div class="create-game-option create-game-option--sub">
+                    <span v-i18n>Reduce</span>
+                    <NumberStepper v-model="escapeVelocityPenalty" :min="1" :max="10" />
+                    <span v-i18n>VP every</span>
+                    <NumberStepper v-model="escapeVelocityPeriod" :min="1" :max="10" />
+                    <span v-i18n>min</span>
+                  </div>
+                </template>
+              </CollapsibleSection>
             </section>
           </Teleport>
           <!-- Own card: has nothing to do with the board (only with several players, solo has none).
@@ -259,39 +240,42 @@
               </CollapsibleSection>
             </section>
           </Teleport>
+          <Teleport :to="columnTarget('cardPool')">
+            <div class="create-game-extra">
+              <!-- Custom lists as their own cards: show (difference to the default as cards) or edit -->
+              <CustomCardListCard v-if="showCorporationList" kind="corporations" title="Custom Corporation list"
+                :expansions="expansions" :selected="customCorporations" @list-changed="updateCustomCorporations" />
+              <CustomCardListCard v-if="showPreludesList" kind="preludes" title="Custom Preludes list"
+                :expansions="expansions" :selected="customPreludes" @list-changed="updateCustomPreludes" />
+              <CustomCardListCard v-if="showCeosList" kind="ceos" title="Custom CEOs list"
+                :expansions="expansions" :selected="customCeos" @list-changed="updateCustomCeos" />
+              <ColoniesFilter
+                ref="coloniesFilter"
+                v-if="showColoniesList"
+                @colonies-list-changed="updateCustomColonies"
+                :expansions="expansions"
+                :selected="customColonies"
+                @close="showColoniesList = false"
+              />
+              <div class="create-game--block" v-if="showBannedCards">
+                <CardsFilter
+                  ref="cardsFilter"
+                  @cards-list-changed="updateBannedCards"
+                  :title="'Cards to exclude from the game'"
+                  :hint="'Start typing the card name to exclude'"
+                />
+              </div>
+              <div class="create-game--block" v-if="showIncludedCards">
+                <CardsFilter
+                  ref="cardsFilter2"
+                  @cards-list-changed="updateIncludedCards"
+                  :title="'Cards to include in the game'"
+                  :hint="'Start typing the card name to include'"
+                />
+              </div>
+            </div>
+          </Teleport>
         </template>
-
-        <!-- Custom lists as their own cards: show (difference to the default as cards) or edit -->
-        <CustomCardListCard v-if="showCorporationList" kind="corporations" title="Custom Corporation list"
-          :expansions="expansions" :selected="customCorporations" @list-changed="updateCustomCorporations" />
-        <CustomCardListCard v-if="showPreludesList" kind="preludes" title="Custom Preludes list"
-          :expansions="expansions" :selected="customPreludes" @list-changed="updateCustomPreludes" />
-        <CustomCardListCard v-if="showCeosList" kind="ceos" title="Custom CEOs list"
-          :expansions="expansions" :selected="customCeos" @list-changed="updateCustomCeos" />
-        <ColoniesFilter
-          ref="coloniesFilter"
-          v-if="showColoniesList"
-          @colonies-list-changed="updateCustomColonies"
-          :expansions="expansions"
-          :selected="customColonies"
-          @close="showColoniesList = false"
-        />
-        <div class="create-game--block" v-if="showBannedCards">
-          <CardsFilter
-            ref="cardsFilter"
-            @cards-list-changed="updateBannedCards"
-            :title="'Cards to exclude from the game'"
-            :hint="'Start typing the card name to exclude'"
-          />
-        </div>
-        <div class="create-game--block" v-if="showIncludedCards">
-          <CardsFilter
-            ref="cardsFilter2"
-            @cards-list-changed="updateIncludedCards"
-            :title="'Cards to include in the game'"
-            :hint="'Start typing the card name to include'"
-          />
-        </div>
 
       </main>
 
@@ -437,7 +421,7 @@ import CreateGameBoardPreview from '@/client/components/create/CreateGameBoardPr
 import {observeStickyBottom} from '@/client/components/create/stickyBottomObserver';
 import {observeBelowViewport} from '@/client/components/create/belowViewportObserver';
 import CollapsibleSection from '@/client/components/create/CollapsibleSection.vue';
-import {cardPoolChanged, expansionOptionsChanged, milestonesChanged} from '@/client/components/create/changedFromDefault';
+import {cardPoolChanged, expansionOptionsChanged, houseRulesChanged, milestonesChanged} from '@/client/components/create/changedFromDefault';
 import {ColumnCount, currentColumnCount, placementOf, SettingsCard, watchColumnCount} from '@/client/components/create/createGameColumns';
 import {translateText, translateTextWithParams} from '@/client/directives/i18n';
 import {describeFailure, failureFromResponse, failureOf, RequestFailedError} from '@/client/utils/requestFailure';
@@ -491,6 +475,7 @@ import ExpansionGroupMenu from './ExpansionGroupMenu.vue';
 import InfoLink from './InfoLink.vue';
 import NumberStepper from './NumberStepper.vue';
 import OptionRow from './OptionRow.vue';
+import BoardSelector from './BoardSelector.vue';
 import SegmentedControl from './SegmentedControl.vue';
 import SwitchInput from './SwitchInput.vue';
 import {AGENDA_OPTIONS, AI_LEVEL_OPTIONS, ExpansionChoice, FAN_EXPANSIONS, MILESTONE_OPTIONS, MANUAL_MILESTONE_OPTION, OFFICIAL_BOARDS, ALPHA_BOARDS, PLAYER_COUNT_OPTIONS, RANDOM_BOARD_OPTIONS, SegmentOption, FAN_BOARDS, SHOW_VP_OPTIONS} from './createGameChoices';
@@ -620,6 +605,7 @@ export default defineComponent({
     LobbyEmojiPicker,
     GameSetupChips,
     AppButton,
+    BoardSelector,
     CollapsibleSection,
     SeatIcon,
     PlayerCube,
@@ -1069,6 +1055,9 @@ export default defineComponent({
     },
     cardPoolNote(): string | undefined {
       return cardPoolChanged(this) ? translateText('Changed') : undefined;
+    },
+    houseRulesNote(): string | undefined {
+      return houseRulesChanged(this) ? translateText('Changed') : undefined;
     },
     // Fan-made areas: what is chosen there, by name
     activeFanExpansionsNote(): string | undefined {

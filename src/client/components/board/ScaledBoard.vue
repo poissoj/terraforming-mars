@@ -31,6 +31,10 @@ export default defineComponent({
     maxScale: {type: Number, default: 1},
     // Planet alone: largest share of the container width the planet itself may take (1 = full width)
     maxPlanetShare: {type: Number, default: 1},
+    // Optional height cap in px: on wide containers the board otherwise grows with the available width
+    maxHeight: {type: Number, default: undefined},
+    // Use the root's own height as an additional cap: the root must get a definite height from its parent
+    fitHeight: {type: Boolean, default: false},
   },
   data() {
     return {
@@ -102,13 +106,21 @@ export default defineComponent({
       return this.planetBounds.width + 2 * Math.ceil(overhang);
     },
     fitToWidth(): void {
-      const available = (this.$refs.root as HTMLElement).clientWidth;
+      const root = this.$refs.root as HTMLElement;
+      const available = root.clientWidth;
       if (this.naturalWidth <= 0) {
         this.scale = 1;
         return;
       }
       const planetLimit = this.planetOnly ? this.maxPlanetShare * available / this.planetBounds.width : Infinity;
-      this.scale = Math.min(this.maxScale, available / this.naturalWidth, planetLimit);
+      const containerHeight = this.fitHeight ? root.clientHeight : undefined;
+      const heightCap = this.maxHeight === undefined ?
+        containerHeight :
+        (containerHeight === undefined ? this.maxHeight : Math.min(this.maxHeight, containerHeight));
+      const heightLimit = heightCap === undefined || heightCap <= 0 || this.planetBounds.height <= 0 ?
+        Infinity :
+        heightCap / this.planetBounds.height;
+      this.scale = Math.min(this.maxScale, available / this.naturalWidth, planetLimit, heightLimit);
     },
   },
 });
