@@ -52,7 +52,7 @@
           <div v-if="menu.pass !== undefined || menu.skip !== undefined" class="mb-sheet-end">
             <!-- Pass on is only available after the first action; until then visible but disabled (labels as on desktop) -->
             <MobileTurnTile v-if="menu.skip !== undefined" :tile="menu.skip" :compact="true" class="mb-tile--skip" @select="choose(menu.skip)" />
-            <button v-else type="button" class="mb-tile mb-tile--skip" disabled><span class="mb-tile-label">{{ $t('Pass on') }}</span></button>
+            <button v-else type="button" class="mb-tile mb-tile--skip" disabled><span class="mb-tile-label">{{ $t('Pass turn') }}</span></button>
             <MobileTurnTile v-if="menu.pass !== undefined" :tile="menu.pass" :compact="true" class="mb-tile--pass" @select="choose(menu.pass)" />
           </div>
         </template>

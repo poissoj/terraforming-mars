@@ -21,7 +21,7 @@ describe('MobileTurnSheet', () => {
   it('groups tiles and disables skip before the first action', () => {
     const wrapper = mount(MobileTurnSheet, {...globalConfig, props: {menu, title: 'Take your first action', actionNumber: 1, actionsPerTurn: 2}});
     expect(wrapper.findAll('.mb-sheet-list .mb-tile')).to.have.length(1);
-    expect(wrapper.find('.mb-tile--skip').text()).to.eq('Pass on');
+    expect(wrapper.find('.mb-tile--skip').text()).to.eq('Pass turn');
     expect(wrapper.findAll('.mb-sheet-grid .mb-tile')).to.have.length(2);
     const skip = wrapper.find('.mb-tile--skip');
     expect(skip.attributes('disabled')).to.not.be.undefined;
@@ -82,7 +82,7 @@ describe('buildTurnMenu', () => {
     expect(menu.available[0].detail).to.not.be.undefined;
     expect(menu.skip?.index).to.eq(3);
     expect(menu.pass?.index).to.eq(1);
-    expect(menu.skip?.confirmation?.button).to.eq('Pass on');
+    expect(menu.skip?.confirmation?.button).to.eq('Pass turn');
     expect(menu.pass?.confirmation?.button).to.eq('End round');
     expect(menu.actions[0].confirmation).to.be.undefined;
     expect(menu.pass?.confirmation?.action).to.eq('submit');

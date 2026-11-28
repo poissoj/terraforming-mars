@@ -11,7 +11,7 @@ const SHORT_LABELS: Readonly<Record<string, string>> = {
   'Standard projects': 'Standard',
   'Select action for World Government Terraforming': 'World Government',
   'Pass for this generation': 'End generation',
-  'End Turn': 'Pass on',
+  'End Turn': 'Pass turn',
   'Sell patents': 'Sell',
   'Claim a milestone': 'Milestone',
   'Fund an award (${0} M€)': 'Award (${0} M€)',
@@ -107,7 +107,7 @@ const EXPANSION_TAB_TONES: Readonly<Record<string, OptionTone>> = {
 // key = title key of the option, value = button key (translated in locales/*/ui.json)
 const BUTTON_LABELS: Readonly<Record<string, string>> = {
   'Pass for this generation': 'End round',
-  'End Turn': 'Pass on',
+  'End Turn': 'Pass turn',
   'Convert 8 heat into temperature': 'Increase the temperature',
   'Convert 6 heat into temperature': 'Increase the temperature',
 };
