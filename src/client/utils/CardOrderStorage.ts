@@ -2,6 +2,7 @@ import {CardModel} from '@/common/models/CardModel';
 import {partition} from '@/common/utils/utils';
 import {LocalStorageStore} from '@/client/utils/LocalStorageStore';
 import {ref} from 'vue';
+import {PlayerId} from '@/common/Types';
 
 // Stored as cardName: position
 export type CardOrder = {[cardName: string]: number};
@@ -18,7 +19,7 @@ const store = new LocalStorageStore<CardOrder>({
 // is re-rendered as soon as the hand is re-sorted – localStorage itself is not reactive.
 const revision = ref(0);
 // Player ids whose expiry was already extended during this page load.
-const refreshed = new Set<string>();
+const refreshed = new Set<PlayerId>();
 
 export class CardOrderStorage {
   /*
@@ -26,7 +27,7 @@ export class CardOrderStorage {
    *
    * The first read per page load extends the order's expiry.
    */
-  public static getCardOrder(playerId: string): CardOrder {
+  public static getCardOrder(playerId: PlayerId): CardOrder {
     void revision.value;
     const order = store.get(playerId);
     if (order === undefined) {
