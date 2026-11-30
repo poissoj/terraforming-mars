@@ -10,6 +10,7 @@
         <h2 v-if="variant === 'card'" v-i18n>{{ title }}</h2>
         <span v-else v-i18n>{{ title }}</span>
       </component>
+      <span v-if="!isOpen && summary !== undefined" class="create-game-collapsible-summary">{{ summary }}</span>
       <span v-if="!isOpen && changed !== undefined" class="create-game-changed">{{ changed }}</span>
       <slot name="actions"></slot>
     </div>
@@ -30,6 +31,8 @@ const props = withDefaults(defineProps<{
   storageKey: string,
   // Closed with changed settings: short note behind the title (already translated)
   changed?: string,
+  // Closed: short summary of the current choice, e.g. "Manual · 3/8 · 2/8"
+  summary?: string,
   // 'card': head of a whole card; 'subhead': a group inside a card
   variant?: 'card' | 'subhead',
   collapsible?: boolean,
@@ -37,7 +40,7 @@ const props = withDefaults(defineProps<{
   defaultOpen?: boolean,
   // false: always starts in defaultOpen (e.g. when the default depends on the screen), toggling is not stored
   remember?: boolean,
-}>(), {changed: undefined, variant: 'card', collapsible: true, defaultOpen: false, remember: true});
+}>(), {changed: undefined, summary: undefined, variant: 'card', collapsible: true, defaultOpen: false, remember: true});
 
 const STORAGE_PREFIX = 'create-game-open-';
 

@@ -19,6 +19,14 @@ describe('CollapsibleSection', () => {
     expect(again.find('.create-game-collapsible').classes()).contains('create-game-collapsible--open');
   });
 
+  it('shows a summary badge only while closed', async () => {
+    const wrapper = mount(CollapsibleSection, {...globalConfig, props: {title: 'Milestones & Awards', storageKey: 'summary', summary: 'Manual · 3/8 · 2/8'}});
+    expect(wrapper.find('.create-game-collapsible-summary').text()).eq('Manual · 3/8 · 2/8');
+
+    await wrapper.find('button.create-game-collapsible-toggle').trigger('click');
+    expect(wrapper.find('.create-game-collapsible-summary').exists()).is.false;
+  });
+
   it('not collapsible: always open, no switch', () => {
     const wrapper = mount(CollapsibleSection, {...globalConfig, props: {title: 'Official', storageKey: 'test2', collapsible: false, changed: 'x'}});
     expect(wrapper.find('button').exists()).is.false;

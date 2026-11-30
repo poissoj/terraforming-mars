@@ -197,7 +197,7 @@
              v-if on the Teleport, not on the card: a card switched on later inside a Teleport did not appear -->
           <Teleport v-if="playersCount > 1" :to="columnTarget('milestones')">
             <section class="create-game-card" :style="cardStyle('milestones')">
-              <CollapsibleSection title="Milestones & Awards" storageKey="milestones" :changed="milestonesNote">
+              <CollapsibleSection title="Milestones & Awards" storageKey="milestones" :summary="milestonesSummary">
                 <template #actions><InfoLink :href="wikiUrls.randomMilestonesAndAwards" /></template>
                 <SegmentedControl v-model="randomMA" :options="milestoneOptions" class="create-game-segmented--fit create-game-segmented--ma" />
                 <ManualGoalPicker v-if="isManualMA" v-model="customMA" :expansions="expansions" />
@@ -421,7 +421,7 @@ import CreateGameBoardPreview from '@/client/components/create/CreateGameBoardPr
 import {observeStickyBottom} from '@/client/components/create/stickyBottomObserver';
 import {observeBelowViewport} from '@/client/components/create/belowViewportObserver';
 import CollapsibleSection from '@/client/components/create/CollapsibleSection.vue';
-import {cardPoolChanged, expansionOptionsChanged, houseRulesChanged, milestonesChanged} from '@/client/components/create/changedFromDefault';
+import {cardPoolChanged, expansionOptionsChanged, houseRulesChanged} from '@/client/components/create/changedFromDefault';
 import {ColumnCount, currentColumnCount, placementOf, SettingsCard, watchColumnCount} from '@/client/components/create/createGameColumns';
 import {translateText, translateTextWithParams} from '@/client/directives/i18n';
 import {describeFailure, failureFromResponse, failureOf, RequestFailedError} from '@/client/utils/requestFailure';
@@ -435,7 +435,7 @@ import ColoniesFilter from '@/client/components/create/ColoniesFilter.vue';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import CardsFilter from '@/client/components/create/CardsFilter.vue';
 import ManualGoalPicker from '@/client/components/create/ManualGoalPicker.vue';
-import {CustomMA} from '@/common/ma/CustomMA';
+import {CustomMA, MAX_CUSTOM_GOALS} from '@/common/ma/CustomMA';
 import AppButton from '@/client/components/common/AppButton.vue';
 import PlayerCube from '@/client/components/common/PlayerCube.vue';
 import {AiLevel, aiPlayerMarker} from '@/common/ai/AiLevel';
@@ -1050,8 +1050,13 @@ export default defineComponent({
     expansionOptionsNote(): string | undefined {
       return expansionOptionsChanged(this) ? translateText('Changed') : undefined;
     },
-    milestonesNote(): string | undefined {
-      return milestonesChanged(this) ? translateText('Changed') : undefined;
+    milestonesSummary(): string {
+      const option = this.milestoneOptions.find((entry) => entry.value === this.randomMA);
+      const label = translateText(option?.label ?? 'Board-defined');
+      if (!this.isManualMA || this.customMA === undefined) {
+        return label;
+      }
+      return `${label} · ${this.customMA.milestones.length}/${MAX_CUSTOM_GOALS} · ${this.customMA.awards.length}/${MAX_CUSTOM_GOALS}`;
     },
     cardPoolNote(): string | undefined {
       return cardPoolChanged(this) ? translateText('Changed') : undefined;

@@ -538,6 +538,23 @@ describe('CreateGameForm', () => {
     expect(wrapper.vm.newGameConfig.customMA).deep.eq({milestones: ['Terraformer'], awards: ['Banker']});
   });
 
+  it('summarizes the milestone and award choice for the closed card', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm;
+    expect(model.milestonesSummary).eq('Board-defined');
+
+    model.randomMA = RandomMAOptionType.LIMITED;
+    await nextTick();
+    expect(model.milestonesSummary).eq('Random limited');
+
+    model.randomMA = RandomMAOptionType.MANUAL;
+    model.customMA = {milestones: ['Terraformer', 'Mayor', 'Gardener'], awards: ['Banker', 'Scientist']};
+    await nextTick();
+    expect(model.milestonesSummary).eq('Manual · 3/8 · 2/8');
+  });
+
   it('leaving manual milestones and awards drops customMA', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,

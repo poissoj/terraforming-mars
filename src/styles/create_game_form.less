@@ -322,21 +322,32 @@
   border-bottom-color: transparent;
 }
 
-// Closed with changed settings: set off as a small gold pill, so it catches the eye
+// Closed with a current choice: a neutral pill behind the title, unlike the gold "Changed" note
+.create-game-collapsible-summary,
 .create-game-changed {
   overflow: hidden;
   min-width: 0;
   padding: 1px 8px;
-  border: 1px solid fade(@highlight-gold, 45%);
   border-radius: 999px;
-  background: fade(@highlight-gold, 12%);
-  color: @highlight-gold;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: normal;
   text-transform: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.create-game-collapsible-summary {
+  border: 1px solid @create-game-line;
+  background: @create-game-chip-background;
+  color: @create-game-dim;
+}
+
+// Closed with changed settings: set off as a small gold pill, so it catches the eye
+.create-game-changed {
+  border: 1px solid fade(@highlight-gold, 45%);
+  background: fade(@highlight-gold, 12%);
+  color: @highlight-gold;
 }
 
 // Subheads inside a collapsible area: the first one right under the card head without extra room on top
