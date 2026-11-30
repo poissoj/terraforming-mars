@@ -30,6 +30,25 @@ Changes from `wrybit/terraforming-mars` are merged regularly; wrybit in turn fol
 </tr>
 </table>
 
+## What this fork adds
+
+On top of the wrybit UI, this fork currently adds:
+
+- **Browser notifications**: a preferences setting to enable or disable notifications, including after the initial banner was dismissed.
+- **Milestones and awards**: descriptions and tooltips in the log panel, and a tile layout instead of the old table.
+- **Create game page**: reorganized layout, board preview and mobile sizing fixes; three corporations and six preludes are selected by default.
+- **Phone layout**: start-page improvements, resources always visible, one-tap menu links and a responsive players table.
+- **World Government and Turmoil**: terraforming choices as parameter tiles, ocean and hazard actions in the footer, and a shorter party tab with the full action text in the body.
+- **Initial selection**: setup columns keep their width when the card zoom changes, with one shared zoom component.
+
+### Performance and tooling
+
+- Lobby, game and server-status updates use Server-Sent Events, with polling kept as a fallback; this reduces repeated polling while keeping the same behaviour.
+
+### Fixes
+
+- Lobby links and API calls resolve from the app root, so nested lobby pages keep working.
+
 ## Screenshots
 
 English UI. Desktop at 1920 px width, phone at 390 px. More in the [Showcase Gallery](https://tm.baiz.org/showcase-gallery/).
