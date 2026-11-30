@@ -114,20 +114,17 @@ English UI. Desktop at 1920 px width, phone at 390 px. More in the [Showcase Gal
 
 ## Install
 
+Requirements: Git and Node.js 26.
+
 ```bash
-curl https://terraforming-mars.baiz.org/install | sh        # Linux / macOS
+git clone https://github.com/poissoj/terraforming-mars.git
+cd terraforming-mars
+npm ci
+npm run build
+npm start
 ```
 
-```powershell
-irm https://terraforming-mars.baiz.org/install | iex        # Windows
-```
-
-<img src="docs/screenshots/installer.webp" width="560" alt="The installer after a finished installation">
-
-The installer asks a few questions, sets up the game server and the AI and starts it. Run it again in the same folder to update. Step by step, Docker and settings: see the wiki.
-
-| [Installation](https://github.com/wrybit/terraforming-mars/wiki/Installation) | [Updating](https://github.com/wrybit/terraforming-mars/wiki/Updating) | [Docker](https://github.com/wrybit/terraforming-mars/wiki/Docker) | [Configuration](https://github.com/wrybit/terraforming-mars/wiki/Configuration) | [Databases](https://github.com/wrybit/terraforming-mars/wiki/Databases) | [Admin](https://github.com/wrybit/terraforming-mars/wiki/Admin) |
-|---|---|---|---|---|---|
+Open <http://localhost:8080> afterwards. The first build takes a few minutes.
 
 ## Original and legal
 
