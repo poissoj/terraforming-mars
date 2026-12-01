@@ -111,7 +111,7 @@
               <!-- The card shows the current board; every choice lives in the popup (BoardPopup.vue) -->
               <BoardSelector class="create-game-board-selector" v-model:boards="boards" v-model:shuffleMap="shuffleMapOption" :label="false" :boardName="boards.length > 1 ? drawnBoard : undefined" />
               <!-- Exactly the board the game gets (same board seed); a cloned game brings its own board -->
-              <CreateGameBoardPreview v-if="!seededGame" :config="boardPreviewConfig" :isRandom="randomBoard || shuffleMapOption" :showBoardName="randomBoard"
+              <CreateGameBoardPreview v-if="!seededGame" :config="boardPreviewConfig" :isRandom="randomBoard || shuffleMapOption"
                 :fitHeight="columnCount > 1 && playersCount > 1" @reroll="boardSeed = Math.random()" @drawn="onBoardDrawn" @goals="boardGoals = $event" />
             </section>
           </Teleport>
