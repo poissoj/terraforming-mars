@@ -108,11 +108,9 @@
           <Teleport :to="columnTarget('board')">
             <section class="create-game-card create-game-card--board" :class="{'create-game-card--board--flex': playersCount > 1}" :style="cardStyle('board')">
               <div class="create-game-card-head"><h2 v-i18n>Board</h2></div>
-              <!-- The card shows the current board; every choice lives in the popup (BoardPopup.vue) -->
-              <BoardSelector class="create-game-board-selector" v-model:boards="boards" v-model:shuffleMap="shuffleMapOption" :label="false" :boardName="boards.length > 1 ? drawnBoard : undefined" />
-              <!-- Exactly the board the game gets (same board seed); a cloned game brings its own board -->
-              <CreateGameBoardPreview v-if="!seededGame" :config="boardPreviewConfig" :isRandom="randomBoard || shuffleMapOption"
-                :fitHeight="columnCount > 1 && playersCount > 1" @reroll="boardSeed = Math.random()" @drawn="onBoardDrawn" @goals="boardGoals = $event" />
+              <CreateGameBoardCard v-model:boards="boards" v-model:shuffleMap="shuffleMapOption" v-model:seed="boardSeed"
+                v-model:drawnBoard="drawnBoard" v-model:goals="boardGoals" :config="newGameConfig" :allowedBoards="allowedBoardNames"
+                :fitHeight="columnCount > 1 && playersCount > 1" :seededGame="seededGame" />
             </section>
           </Teleport>
           <Teleport :to="columnTarget('setup')">
@@ -414,10 +412,9 @@
 import {defineComponent, nextTick} from 'vue';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {BoardName} from '@/common/boards/BoardName';
-import {RandomBoardOption} from '@/common/boards/RandomBoardOption';
 import {CardName} from '@/common/cards/CardName';
 import CustomCardListCard from '@/client/components/create/CustomCardListCard.vue';
-import CreateGameBoardPreview from '@/client/components/create/CreateGameBoardPreview.vue';
+import CreateGameBoardCard from '@/client/components/create/CreateGameBoardCard.vue';
 import {observeStickyBottom} from '@/client/components/create/stickyBottomObserver';
 import {observeBelowViewport} from '@/client/components/create/belowViewportObserver';
 import CollapsibleSection from '@/client/components/create/CollapsibleSection.vue';
@@ -443,14 +440,12 @@ import SeatIcon from './SeatIcon.vue';
 import GameSetupChips from '@/client/components/common/GameSetupChips.vue';
 import {boardChip, expansionChips, GameSetupChip, optionChips, seatChips} from '@/client/components/common/gameSetupChips';
 import {setupOptionsFromConfig} from '@/common/game/GameSetupOptions';
-import {boardColorClass} from './boardColorClass';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {GameId, JSONObject} from '@/common/Types';
 import PageTitle from '@/client/components/common/PageTitle.vue';
 import {getCard} from '@/client/cards/ClientCardManifest';
 import {NewGameConfig, NewPlayerModel} from '@/common/game/NewGameConfig';
-import {boardOptions} from '@/common/boards/randomBoardOptions';
-import {randomOptionOf, singleBoardValue} from '@/common/boards/boardPool';
+import {singleBoardValue} from '@/common/boards/boardPool';
 import {vueRoot} from '@/client/components/vueRoot';
 import {showAlert} from '@/client/components/showAlert';
 import {CreateGameModel} from './CreateGameModel';
@@ -475,10 +470,9 @@ import ExpansionGroupMenu from './ExpansionGroupMenu.vue';
 import InfoLink from './InfoLink.vue';
 import NumberStepper from './NumberStepper.vue';
 import OptionRow from './OptionRow.vue';
-import BoardSelector from './BoardSelector.vue';
 import SegmentedControl from './SegmentedControl.vue';
 import SwitchInput from './SwitchInput.vue';
-import {AGENDA_OPTIONS, AI_LEVEL_OPTIONS, ExpansionChoice, FAN_EXPANSIONS, MILESTONE_OPTIONS, MANUAL_MILESTONE_OPTION, OFFICIAL_BOARDS, ALPHA_BOARDS, PLAYER_COUNT_OPTIONS, RANDOM_BOARD_OPTIONS, SegmentOption, FAN_BOARDS, SHOW_VP_OPTIONS} from './createGameChoices';
+import {AGENDA_OPTIONS, AI_LEVEL_OPTIONS, ExpansionChoice, FAN_EXPANSIONS, MILESTONE_OPTIONS, MANUAL_MILESTONE_OPTION, PLAYER_COUNT_OPTIONS, SegmentOption, SHOW_VP_OPTIONS} from './createGameChoices';
 import {ExpansionGroup, ExpansionGrouping, ExpansionTile, groupExpansions, loadExpansionGrouping, saveExpansionGrouping} from './expansionGrouping';
 import {ContentLinePart, contentLine} from './expansionContentLine';
 import {ContentKey, TraitKey} from '@/common/game/expansionFacts';
@@ -505,8 +499,6 @@ type FormModel = {
   /** Only start writing the URL after loading, otherwise the default state overwrites the shared link */
   settingsLinkReady: boolean;
   settingsLinkCopied: boolean;
-  /** Board chosen before switching on "Random board" – comes back when it is switched off */
-  lastFixedBoard: BoardName;
   /** Seed of the board (random board, shuffled bonuses): preview and created game use the same one; not a setting */
   boardSeed: number;
   /** Board the preview drew (random board) */
@@ -565,7 +557,6 @@ export default defineComponent({
       uploading: false,
       settingsLinkReady: false,
       settingsLinkCopied: false,
-      lastFixedBoard: BoardName.THARSIS,
       boardSeed: Math.random(),
       drawnBoard: undefined,
       boardGoals: undefined,
@@ -605,7 +596,7 @@ export default defineComponent({
     LobbyEmojiPicker,
     GameSetupChips,
     AppButton,
-    BoardSelector,
+    CreateGameBoardCard,
     CollapsibleSection,
     SeatIcon,
     PlayerCube,
@@ -615,7 +606,6 @@ export default defineComponent({
     ColoniesFilter,
     ExpansionGroupMenu,
     CustomCardListCard,
-    CreateGameBoardPreview,
     InfoLink,
     NumberStepper,
     OptionRow,
@@ -644,29 +634,14 @@ export default defineComponent({
           {milestones: [...this.boardGoals.milestones], awards: [...this.boardGoals.awards]};
       }
     },
-    // The support arrives after a restored random board may already have been drawn
-    aiSupportReady(ready: boolean) {
-      if (ready) {
-        this.ensureAiCompatibleRandomBoard();
-      }
-    },
-    // A setting the AI cannot handle removes the AI players right away – unless a compatible random board can be drawn
+    // A setting the AI cannot handle removes the AI players right away
     aiBlockers(blockers: Array<AiBlocker>) {
       if (blockers.length > 0 && this.aiPlayersCount > 0) {
-        if (this.canRerollDrawnBoard()) {
-          this.rerollDrawnBoard();
-          return;
-        }
         this.setSeatCounts(this.humanPlayersCount, 0, 'ai');
       }
     },
     expansionGrouping(value: ExpansionGrouping) {
       saveExpansionGrouping(value);
-    },
-    boards(value: Array<BoardName>) {
-      if (value.length === 1) {
-        this.lastFixedBoard = value[0];
-      }
     },
     'expansions.venus': function(value: boolean) {
       this.solarPhaseOption = value;
@@ -839,9 +814,13 @@ export default defineComponent({
       }
       return this.seededGame ? undefined : this.drawnBoard;
     },
-    // Request of the board preview: the full settings like when creating, plus the board seed
-    boardPreviewConfig(): NewGameConfig {
-      return {...this.newGameConfig, boardSeed: this.boardSeed};
+    // Boards the AI can play; undefined = no restriction (no AI, support not loaded, or no compatible board)
+    allowedBoardNames(): ReadonlyArray<BoardName> | undefined {
+      if (this.aiPlayersCount === 0 || !this.aiSupportReady) {
+        return undefined;
+      }
+      const supported = this.boards.filter((board) => this.aiCan('board', board));
+      return supported.length > 0 ? supported : undefined;
     },
     newGameConfig(): NewGameConfig {
       return {
@@ -913,9 +892,6 @@ export default defineComponent({
     },
     hasBlockingValidationErrors(): boolean {
       return hasBlockingProblem(this.validationErrors);
-    },
-    RandomBoardOption(): typeof RandomBoardOption {
-      return RandomBoardOption;
     },
     PLAYER_COLORS(): typeof PLAYER_COLORS {
       return PLAYER_COLORS;
@@ -1016,36 +992,6 @@ export default defineComponent({
     SHOW_VP_OPTIONS(): typeof SHOW_VP_OPTIONS {
       return SHOW_VP_OPTIONS;
     },
-    ALPHA_BOARDS(): typeof ALPHA_BOARDS {
-      return ALPHA_BOARDS;
-    },
-    RANDOM_BOARD_OPTIONS(): typeof RANDOM_BOARD_OPTIONS {
-      return RANDOM_BOARD_OPTIONS;
-    },
-    // "Random board": a pool of several boards (upstream c1f05256e); one board is a fixed board
-    randomBoard: {
-      get(): boolean {
-        return this.boards.length > 1;
-      },
-      set(value: boolean) {
-        this.boards = value ? boardOptions(RandomBoardOption.OFFICIAL) : [this.lastFixedBoard];
-      },
-    },
-    // Official/All fill the pool in one go; a pool picked chip by chip highlights neither
-    randomBoardScope: {
-      get(): string {
-        return randomOptionOf(this.boards) ?? '';
-      },
-      set(value: string) {
-        this.boards = boardOptions(value as RandomBoardOption);
-      },
-    },
-    boardGroups() {
-      return [
-        {title: 'Official', boards: OFFICIAL_BOARDS, fan: false},
-        {title: 'Fan-made', boards: FAN_BOARDS, fan: true},
-      ];
-    },
     // Notes behind the title of a closed collapsible area: something in it differs from the default (changedFromDefault.ts)
     expansionOptionsNote(): string | undefined {
       return expansionOptionsChanged(this) ? translateText('Changed') : undefined;
@@ -1068,14 +1014,6 @@ export default defineComponent({
     activeFanExpansionsNote(): string | undefined {
       const active = FAN_EXPANSIONS.filter((choice) => this.expansions[choice.expansion]).map((choice) => translateText(choice.label));
       return active.length > 0 ? active.join(', ') : undefined;
-    },
-    fanBoardNote(): string | undefined {
-      const fanBoards = this.boards.filter((boardName) => FAN_BOARDS.includes(boardName));
-      if (fanBoards.length === 0) {
-        return undefined;
-      }
-      // Board names are lower case; the chips capitalize them via CSS, the note the same way here
-      return fanBoards.map((boardName) => translateText(boardName).split(' ').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')).join(', ');
     },
     // The "Expansion options" card only has content if one of these expansions is active
     hasExpansionOptions(): boolean {
@@ -1377,41 +1315,6 @@ export default defineComponent({
     isColorTaken(color: Color, index: number): boolean {
       return this.getPlayers().some((player, otherIndex) => otherIndex !== index && player.color === color);
     },
-    // A random draw the AI cannot play: draw again while the pool has a board it knows
-    canRerollDrawnBoard(boardName?: BoardName): boolean {
-      const drawn = boardName ?? this.drawnBoard;
-      if (drawn === undefined || !this.randomBoard || this.aiPlayersCount === 0 || !this.aiSupportReady) {
-        return false;
-      }
-      return !this.aiCan('board', drawn) && this.boards.some((board) => this.aiCan('board', board));
-    },
-    rerollDrawnBoard(): void {
-      this.drawnBoard = undefined;
-      this.boardSeed = Math.random();
-    },
-    ensureAiCompatibleRandomBoard(): void {
-      if (this.canRerollDrawnBoard()) {
-        this.rerollDrawnBoard();
-      }
-    },
-    onBoardDrawn(boardName: BoardName): void {
-      if (this.canRerollDrawnBoard(boardName)) {
-        this.rerollDrawnBoard();
-        return;
-      }
-      this.drawnBoard = boardName;
-    },
-    // Fixed board: the chip becomes the board. Random board: the chip joins or leaves the pool;
-    // the last but one leaving makes the remaining board the fixed one
-    selectBoard(boardName: BoardName) {
-      if (!this.randomBoard) {
-        this.boards = [boardName];
-      } else if (this.boards.includes(boardName)) {
-        this.boards = this.boards.filter((other) => other !== boardName);
-      } else {
-        this.boards = [...this.boards, boardName];
-      }
-    },
     // Column elements by number (1-based); kept outside the reactive data, Vue only needs them as Teleport targets
     setColumnElement(column: number, element: unknown) {
       if (element instanceof HTMLElement) {
@@ -1455,9 +1358,6 @@ export default defineComponent({
         this.moonStandardProjectVariant = false;
         this.moonStandardProjectVariant1 = false;
       }
-    },
-    getBoardColorClass(boardName: BoardName): string {
-      return boardColorClass(boardName);
     },
     aiMarker(level: AiLevel): string {
       return aiPlayerMarker(level);

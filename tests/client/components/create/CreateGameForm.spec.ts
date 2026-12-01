@@ -2,6 +2,7 @@ import {mount, shallowMount} from '@vue/test-utils';
 import {globalConfig} from '../getLocalVue';
 import {expect} from 'chai';
 import CreateGameForm from '@/client/components/create/CreateGameForm.vue';
+import CreateGameBoardCard from '@/client/components/create/CreateGameBoardCard.vue';
 import {createGameSettingsStorage} from '@/client/components/create/createGameSettingsStorage';
 import {useFakeLocalStorage} from '../FakeLocalStorage';
 import {BoardName} from '@/common/boards/BoardName';
@@ -257,15 +258,6 @@ describe('CreateGameForm', () => {
     expect(again.vm.expansionGrouping).eq('corporation');
   });
 
-  it('a single board is fixed; a board pool is random', () => {
-    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
-    const vm = wrapper.vm;
-    vm.boards = [BoardName.ELYSIUM];
-    expect(vm.randomBoard).is.false;
-    vm.boards = [BoardName.ELYSIUM, BoardName.HELLAS];
-    expect(vm.randomBoard).is.true;
-  });
-
   it('prefers settings from the link hash over saved settings', async () => {
     createGameSettingsStorage.save(createNewGameConfig());
     const model = defaultCreateGameModel();
@@ -364,6 +356,55 @@ describe('CreateGameForm', () => {
     expect(wrapper.vm.draftVariant).eq(false);
     expect(wrapper.vm.expansions.venus).eq(true);
     expect(wrapper.vm.solarPhaseOption).eq(true);
+  });
+
+  it('shows the board name through the real board card', async () => {
+    const wrapper = mount(CreateGameForm, {
+      ...globalConfig,
+      global: {
+        ...globalConfig.global,
+        stubs: {...globalConfig.global.stubs, CreateGameBoardPreview: true},
+      },
+    });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.create-game-board-selector').text().toLowerCase()).contains(BoardName.THARSIS);
+  });
+
+  it('returns to a fixed board through the real board card popup', async () => {
+    const wrapper = mount(CreateGameForm, {
+      ...globalConfig,
+      global: {
+        ...globalConfig.global,
+        stubs: {...globalConfig.global.stubs, teleport: true, CreateGameBoardPreview: true},
+      },
+    });
+    await wrapper.vm.$nextTick();
+    wrapper.vm.boards = [BoardName.THARSIS, BoardName.HELLAS];
+    await wrapper.vm.$nextTick();
+
+    await wrapper.find('#boardSelector-checkbox').setValue(true);
+    const popup = wrapper.findComponent({name: 'BoardPopup'});
+    await popup.findAll('.create-game-switch')[0].setValue(false);
+    await popup.find('.dialog-frame-foot .btn-primary').trigger('click');
+
+    expect(wrapper.vm.boards).to.have.length(1);
+    expect(wrapper.find('.create-game-board-selector').text().toLowerCase()).contains(wrapper.vm.boards[0]);
+  });
+
+  it('copies the board card model updates back into the form', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    const card = wrapper.findComponent(CreateGameBoardCard);
+    card.vm.$emit('update:boards', [BoardName.HELLAS]);
+    card.vm.$emit('update:seed', 0.42);
+    card.vm.$emit('update:shuffleMap', true);
+    card.vm.$emit('update:drawnBoard', BoardName.HELLAS);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.boards).deep.eq([BoardName.HELLAS]);
+    expect(wrapper.vm.boardSeed).eq(0.42);
+    expect(wrapper.vm.shuffleMapOption).is.true;
+    expect(wrapper.vm.drawnBoard).eq(BoardName.HELLAS);
   });
 
   it('keeps one human and the AI players when restoring remembered settings', async () => {

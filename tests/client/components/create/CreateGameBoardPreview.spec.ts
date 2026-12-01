@@ -27,4 +27,19 @@ describe('CreateGameBoardPreview', () => {
     expect(wrapper.emitted('drawn')).deep.eq([[BoardName.HELLAS]]);
     expect(wrapper.findComponent({name: 'ScaledBoard'}).props('boardName')).eq(BoardName.HELLAS);
   });
+
+  it('does not render a board the AI cannot play', async () => {
+    window.fetch = (async () => {
+      return new Response(JSON.stringify({boardName: BoardName.HELLAS, spaces: []}));
+    }) as typeof fetch;
+    const config = {boards: [BoardName.THARSIS, BoardName.HELLAS], boardSeed: 0.4, expansions: {}} as unknown as NewGameConfig;
+    const wrapper = shallowMount(CreateGameBoardPreview, {
+      ...globalConfig,
+      props: {config, isRandom: true, allowedBoards: [BoardName.THARSIS]},
+    });
+    await flushPromises();
+    expect(wrapper.findComponent({name: 'ScaledBoard'}).exists()).is.false;
+    expect(wrapper.emitted('drawn')).deep.eq([[BoardName.HELLAS]]);
+    expect(wrapper.emitted('goals')).is.undefined;
+  });
 });

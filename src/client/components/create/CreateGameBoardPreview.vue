@@ -15,6 +15,7 @@
 import {defineComponent, PropType} from 'vue';
 import {describeFailure, failureOf, fetchOrFail} from '@/client/utils/requestFailure';
 import {paths} from '@/common/app/paths';
+import {BoardName} from '@/common/boards/BoardName';
 import {NewGameConfig} from '@/common/game/NewGameConfig';
 import {BoardPreviewModel} from '@/common/models/BoardPreviewModel';
 import ScaledBoard from '@/client/components/board/ScaledBoard.vue';
@@ -42,6 +43,8 @@ export default defineComponent({
     isRandom: {type: Boolean, default: false},
     // In a fixed-height column: also fit the planet into the height left by the other cards
     fitHeight: {type: Boolean, default: false},
+    // A board not allowed (e.g. the AI cannot play it) is reported to the parent but never rendered
+    allowedBoards: {type: Array as PropType<ReadonlyArray<BoardName> | undefined>, default: undefined},
   },
   data() {
     return {
@@ -84,8 +87,13 @@ export default defineComponent({
         const response = await fetchOrFail(paths.API_BOARD_PREVIEW, {method: 'POST', body: JSON.stringify(this.config), headers: {'Content-Type': 'application/json'}});
         const preview = await response.json() as BoardPreviewModel;
         if (requestNumber === this.requestNumber) {
-          this.preview = preview;
           this.failed = false;
+          // Never show a board the AI cannot play: report it so the card draws again
+          if (this.allowedBoards !== undefined && !this.allowedBoards.includes(preview.boardName)) {
+            this.$emit('drawn', preview.boardName);
+            return;
+          }
+          this.preview = preview;
           this.$emit('drawn', preview.boardName);
           this.$emit('goals', {milestones: preview.milestones, awards: preview.awards});
         }
