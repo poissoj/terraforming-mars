@@ -28,8 +28,8 @@
         </div>
       </div>
       <div class="colonies-board__value">
-        <span v-if="colony.model.visitor !== undefined" class="colonies-board__docked" :style="{'--player': playerColor(colony.model.visitor)}">
-          <TradeShip :color="colony.model.visitor" :size="30" />{{ playerName(colony.model.visitor) }}
+        <span v-for="(visitor, index) in colony.model.visitors" :key="index" class="colonies-board__docked" :style="{'--player': playerColor(visitor)}">
+          <TradeShip :color="visitor" :size="30" />{{ playerName(visitor) }}
         </span>
         <span class="colonies-board__big">{{ colony.tradeValue }}<span :class="{'colonies-board__production': colony.tradeIcon.production}"><img :src="'assets/' + colony.tradeIcon.src" alt=""></span></span>
         <small v-if="colony.model.isActive">{{ $t(statusText(colony)) }}</small>
@@ -93,7 +93,7 @@ export default defineComponent({
     // One shuttle per fleet: in the hangar, or away at the colony it trades with this generation
     berths(): Array<Berth> {
       return this.players.flatMap((player) => {
-        const away = this.colonies.filter((colony) => colony.visitor === player.color).map((colony) => colony.name);
+        const away = this.colonies.flatMap((colony) => colony.visitors.filter((visitor) => visitor === player.color).map(() => colony.name));
         return Array.from({length: Math.max(player.fleetSize, away.length)}, (_, index) => ({
           key: player.color + index,
           color: player.color,
@@ -114,7 +114,7 @@ export default defineComponent({
       } else if (this.isPicked(colony)) {
         classes.push('colonies-board__tile--pick');
       }
-      if (colony.model.visitor !== undefined) {
+      if (colony.model.visitors.length > 0) {
         classes.push('colonies-board__tile--docked');
       }
       return classes;
@@ -164,7 +164,7 @@ export default defineComponent({
       return classes;
     },
     statusText(colony: ColonyView): string {
-      if (colony.model.visitor !== undefined) {
+      if (colony.model.visitors.length > 0) {
         return 'taken';
       }
       return 'tradeable';

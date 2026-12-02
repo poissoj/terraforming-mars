@@ -57,7 +57,7 @@ export function changeSnapshot(view: ViewModel): ChangeSnapshot {
   }
 
   for (const colony of game.colonies) {
-    set(flashKeys.colony(colony.name), [colony.colonies, colony.trackPosition, colony.visitor, colony.isActive]);
+    set(flashKeys.colony(colony.name), [colony.colonies, colony.trackPosition, colony.visitors, colony.isActive]);
   }
 
   if (game.turmoil !== undefined) {
