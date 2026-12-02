@@ -1,10 +1,10 @@
 <template>
-  <div class="create-game-board-preview">
+  <div class="create-game-board-preview" :aria-busy="loading || rerolling">
     <ScaledBoard v-if="preview !== undefined" :class="{'create-game-board-preview--loading': loading}"
       :spaces="preview.spaces" :boardName="preview.boardName" planetOnly :maxScale="MAX_SCALE" :maxPlanetShare="MAX_PLANET_SHARE" :maxHeight="MAX_HEIGHT" :fitHeight="fitHeight" />
-    <!-- New draw: bottom right next to the planet -->
-    <button v-if="preview !== undefined && isRandom" type="button" class="create-game-icon-button create-game-board-preview-reroll"
-      :title="$t('Draw again')" :aria-label="$t('Draw again')" @click="$emit('reroll')">
+    <!-- New draw: bottom right next to the planet; it spins while the next board is on its way -->
+    <button v-if="preview !== undefined && isRandom" type="button" :class="['create-game-icon-button', 'create-game-board-preview-reroll', {'create-game-board-preview-reroll--loading': rerolling}]"
+      :disabled="rerolling" :title="$t('Draw again')" :aria-label="$t('Draw again')" @click="reroll">
       <svg class="create-game-head-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66" /><path d="M20 4v7h-7" /></svg>
     </button>
     <p v-else-if="failed" class="create-game-note"><span v-i18n>The board could not be loaded.</span> {{ failureText }}</p>
@@ -53,6 +53,7 @@ export default defineComponent({
       MAX_HEIGHT,
       preview: undefined as BoardPreviewModel | undefined,
       loading: false,
+      rerolling: false,
       failed: false,
       failureText: '',
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
@@ -80,6 +81,10 @@ export default defineComponent({
     clearTimeout(this.timer);
   },
   methods: {
+    reroll(): void {
+      this.rerolling = true;
+      this.$emit('reroll');
+    },
     async load(): Promise<void> {
       const requestNumber = ++this.requestNumber;
       this.loading = true;
@@ -106,6 +111,7 @@ export default defineComponent({
       } finally {
         if (requestNumber === this.requestNumber) {
           this.loading = false;
+          this.rerolling = false;
         }
       }
     },

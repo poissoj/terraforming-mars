@@ -54,14 +54,20 @@ function canReroll(boardName: BoardName): boolean {
 
 function ensureCompatibleBoard(): void {
   if (drawnBoard.value !== undefined && canReroll(drawnBoard.value)) {
-    reroll();
+    rerollInvalidBoard();
   }
 }
 
+// Manual reroll: keep the current board name and goals while the next preview loads
 function reroll(): void {
   seed.value = Math.random();
+}
+
+// The displayed board itself became invalid (AI support changed): do not keep its name
+function rerollInvalidBoard(): void {
   drawnBoard.value = undefined;
   goals.value = undefined;
+  reroll();
 }
 
 function onBoards(value: Array<BoardName>): void {

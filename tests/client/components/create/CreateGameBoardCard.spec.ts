@@ -68,6 +68,14 @@ describe('CreateGameBoardCard', () => {
     expect(lastEmitted(wrapper, 'update:boards')).to.have.length(1);
   });
 
+  it('keeps the current board name while a manual reroll loads', () => {
+    const wrapper = mountCard({drawnBoard: BoardName.THARSIS});
+
+    wrapper.findComponent(CreateGameBoardPreview).vm.$emit('reroll');
+    expect(lastEmitted(wrapper, 'update:seed')).not.eq(0.1);
+    expect(wrapper.emitted('update:drawnBoard')).is.undefined;
+  });
+
   it('rerolls a random board the AI cannot play', () => {
     const wrapper = mountCard();
 

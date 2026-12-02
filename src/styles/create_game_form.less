@@ -1817,6 +1817,20 @@ a.create-game-summary-chip:hover {
   right: 0;
   bottom: 0;
   padding: 0;
+
+  &--loading {
+    cursor: wait;
+
+    .create-game-head-icon {
+      animation: create-game-board-reroll-spin 0.8s linear infinite;
+    }
+  }
+}
+
+@keyframes create-game-board-reroll-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 // A new draw is loading: keep the old board, slightly faded, instead of an empty gap
