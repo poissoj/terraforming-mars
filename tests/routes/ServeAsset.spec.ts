@@ -160,6 +160,14 @@ describe('ServeAsset', () => {
     expect(res.statusCode).eq(statusCode.notFound);
   });
 
+  it('PWA manifest icons are absolute asset paths that exist', () => {
+    const manifest = JSON.parse(fs.readFileSync('assets/pwa/manifest.webmanifest', 'utf8'));
+    for (const icon of manifest.icons) {
+      expect(icon.src, icon.src).match(/^\/assets\/pwa\/icon-\d+\.png$/);
+      expect(fs.existsSync(icon.src.substring(1)), icon.src).is.true;
+    }
+  });
+
   it('serves all local assets referenced in index.html', async () => {
     const html = fs.readFileSync('build/index.html', 'utf8');
     const references = [
