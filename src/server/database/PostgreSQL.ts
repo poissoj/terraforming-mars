@@ -16,6 +16,7 @@ import {parseInterned} from './parseInterned';
 import {LogMessage} from '@/common/logs/LogMessage';
 import {compressToBrotli, decompressFromBrotli} from './compression';
 import {tx} from '@/server/database/tx';
+import {IGameSummaryStore, StoredGameSummary} from './GameSummaryStore';
 
 
 type StoredSerializedGame = Omit<SerializedGame, 'gameOptions' | 'gameLog'> & {logLength: number};
@@ -60,7 +61,7 @@ const metrics = {
   }),
 };
 
-export class PostgreSQL implements IDatabase {
+export class PostgreSQL implements IDatabase, IGameSummaryStore {
   protected trimCount = POSTGRES_TRIM_COUNT;
   protected compressOnWrite = DB_COMPRESS_ON_WRITE;
 
@@ -141,6 +142,12 @@ export class PostgreSQL implements IDatabase {
       game_id varchar not null,
       completed_time timestamp default now(),
       PRIMARY KEY (game_id));
+
+    /* Admin overview: the compact summary of a game, so listing games never loads their whole state. */
+    CREATE TABLE IF NOT EXISTS game_summaries(
+      game_id varchar PRIMARY KEY,
+      summary text NOT NULL,
+      updated_time timestamp default now() NOT NULL);
 
     CREATE TABLE IF NOT EXISTS session(
       session_id varchar not null,
@@ -334,6 +341,7 @@ export class PostgreSQL implements IDatabase {
       console.log(`Purged ${deleteGamesResult.rowCount} rows from games`);
       const deleteParticipantsResult = await this.pool.query('DELETE FROM participants WHERE game_id = ANY($1)', [gameIds]);
       console.log(`Purged ${deleteParticipantsResult.rowCount} rows from participants`);
+      await this.pool.query('DELETE FROM game_summaries WHERE game_id = ANY($1)', [gameIds]);
       const deleteGameResult = await this.pool.query('DELETE FROM game WHERE game_id = ANY($1)', [gameIds]);
       console.log(`Purged ${deleteGameResult.rowCount} rows from game`);
     }
@@ -462,6 +470,26 @@ export class PostgreSQL implements IDatabase {
     }
   }
 
+  public async getGameSummaries(): Promise<ReadonlyMap<GameId, StoredGameSummary>> {
+    const result = await this.pool.query<{game_id: GameId, summary: string}>('SELECT game_id, summary FROM game_summaries');
+    return new Map(result.rows.map((row) => [row.game_id, JSON.parse(row.summary) as StoredGameSummary]));
+  }
+
+  public async getGameSummary(gameId: GameId): Promise<StoredGameSummary | undefined> {
+    const result = await this.pool.query<{summary: string}>('SELECT summary FROM game_summaries WHERE game_id = $1', [gameId]);
+    return result.rows.length === 0 ? undefined : JSON.parse(result.rows[0].summary) as StoredGameSummary;
+  }
+
+  public async saveGameSummary(entry: StoredGameSummary): Promise<void> {
+    await this.pool.query(
+      'INSERT INTO game_summaries (game_id, summary, updated_time) VALUES ($1, $2, now()) ON CONFLICT (game_id) DO UPDATE SET summary = $2, updated_time = now()',
+      [entry.summary.id, JSON.stringify(entry)]);
+  }
+
+  public async deleteGameSummary(gameId: GameId): Promise<void> {
+    await this.pool.query('DELETE FROM game_summaries WHERE game_id = $1', [gameId]);
+  }
+
   async deleteGameNbrSaves(gameId: GameId, rollbackCount: number): Promise<void> {
     if (rollbackCount <= 0) {
       console.error(`invalid rollback count for ${gameId}: ${rollbackCount}`);
@@ -473,7 +501,7 @@ export class PostgreSQL implements IDatabase {
 
   async deleteGame(gameId: GameId): Promise<void> {
     // All tables that know a game_id – otherwise participant links remain pointing to a game that no longer exists
-    for (const table of ['games', 'game', 'participants', 'game_results', 'completed_game']) {
+    for (const table of ['games', 'game', 'participants', 'game_results', 'completed_game', 'game_summaries']) {
       await this.pool.query(`DELETE FROM ${table} WHERE game_id = $1`, [gameId]);
     }
   }

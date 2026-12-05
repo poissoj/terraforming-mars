@@ -7,20 +7,16 @@ import {Response} from '../Response';
 import {DashboardDeployRun, DashboardMachineUsage, DashboardUpstream, DEPLOY_STATE_FILE, MACHINE_USAGE_FILE, ServerDashboard, UPSTREAM_COMMITS_FILE} from '../../common/admin/ServerDashboard';
 import {DashboardSection, DashboardSectionData} from '../../common/admin/dashboardSections';
 import {assertNever} from '../../common/utils/utils';
-import {Phase} from '../../common/Phase';
-import {IGame} from '../IGame';
 import {activeParticipantCount} from '../server/activeParticipants';
 import {isSecureRequest} from '../server/auth/adminCookie';
 import {systemMetrics} from '../admin/dashboard/systemMetrics';
 import {diskUsage} from '../admin/dashboard/diskUsage';
 import {readOperatorFile} from '../admin/dashboard/operatorFile';
 import {playerActivity} from '../admin/dashboard/playerActivity';
-import {gameActivity} from '../admin/dashboard/playerActivityOfGames';
 import {UptimeRecord} from '../admin/dashboard/uptimeRecord';
 import {presenceRecord} from '../admin/dashboard/presenceRecord';
 import {pendingUpdateRequest} from '../admin/dashboard/updateRequest';
-import {withoutAiTrainingGames} from '../aiTraining/aiTrainingGameIds';
-import {isAiOnlyGame} from '../aiTraining/aiOnlyGames';
+import {loadAdminGameSummaries} from '../admin/adminGameSummaries';
 import {checkReachability, publicStatusUrl} from '../admin/dashboard/reachability';
 import raw_settings from '../../genfiles/settings.json';
 import recentCommits from '../../genfiles/recentCommits.json';
@@ -72,13 +68,16 @@ export class ApiAdminDashboard extends Handler {
       return {reachability: await checkReachability(publicStatusUrl(host, isSecureRequest(req)))};
     }
     case 'games': {
-      const games = await humanGames(ctx);
+      const summaries = await loadAdminGameSummaries(ctx.gameLoader);
       return {
         games: {
-          running: games.filter((game) => game.phase !== Phase.END).length,
-          finished: games.filter((game) => game.phase === Phase.END).length,
+          running: summaries.filter((entry) => !entry.summary.isFinished).length,
+          finished: summaries.filter((entry) => entry.summary.isFinished).length,
         },
-        activity: playerActivity(games.map(gameActivity), nowMs),
+        activity: playerActivity(summaries.map((entry) => ({
+          humanPlayers: entry.humanPlayers,
+          eventTimesMs: entry.eventTimesMs,
+        })), nowMs),
       };
     }
     case 'history':
@@ -103,19 +102,6 @@ export class ApiAdminDashboard extends Handler {
       return assertNever(this.section);
     }
   }
-}
-
-/** Saved games with a human player: AI training games are only for watching from the lobby (aiTrainingGameIds.ts). */
-async function humanGames(ctx: Context): Promise<Array<IGame>> {
-  const games: Array<IGame> = [];
-  for (const {gameId} of withoutAiTrainingGames(await ctx.gameLoader.getIds())) {
-    const game = await ctx.gameLoader.getGame(gameId);
-    // A broken game state must not break the dashboard; games without a human belong to the AI training (aiOnlyGames.ts)
-    if (game !== undefined && !isAiOnlyGame(game)) {
-      games.push(game);
-    }
-  }
-  return games;
 }
 
 /** Version of the installed Rust AI for the server card; undefined when this server has none. */

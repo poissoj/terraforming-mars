@@ -4,6 +4,7 @@ import {IDatabase} from './IDatabase';
 import {LocalFilesystem} from './LocalFilesystem';
 import {MetricsDelegate} from './MetricsDelegate';
 import {IGameStorage, isGameStorage} from './GameStorage';
+import {IGameSummaryStore, isGameSummaryStore} from './GameSummaryStore';
 
 export class Database {
   private static instance: IDatabase;
@@ -27,6 +28,13 @@ export class Database {
     const database = Database.getInstance();
     const backend = Database.backend ?? database;
     return isGameStorage(backend) ? backend : undefined;
+  }
+
+  /** Compact admin summaries, where the database can keep them. */
+  public static gameSummaries(): IGameSummaryStore | undefined {
+    const database = Database.getInstance();
+    const backend = Database.backend ?? database;
+    return isGameSummaryStore(backend) ? backend : undefined;
   }
 
   private static createInstance(): IDatabase {

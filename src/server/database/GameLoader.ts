@@ -20,6 +20,7 @@ import {recordReplayTrack} from '../replay/recordReplayTrack';
 import {formatLogDuration, logGameLifecycle} from '../logs/gameLifecycleLog';
 import {notifyLobbyEvent} from '../events/lobbyEvents';
 import {notifyGameChanged} from '../events/gameEvents';
+import {storedGameSummary} from '../admin/storedGameSummary';
 
 const metrics = {
   initialize: new prometheus.Gauge({
@@ -255,6 +256,7 @@ export class GameLoader implements IGameLoader {
     const game = Game.deserialize(serializedGame);
     await this.add(game);
     game.undoCount++;
+    await this.saveSummary(game);
     logGameLifecycle('restored', {id: gameId, saveId, undoCount: game.undoCount});
     return game;
   }
@@ -271,6 +273,7 @@ export class GameLoader implements IGameLoader {
     const database = Database.getInstance();
     recordReplayTrack(game);
     await database.saveGame(game);
+    await this.saveSummary(game);
     try {
       this.mark(game.id);
       await database.markFinished(game.id);
@@ -295,7 +298,8 @@ export class GameLoader implements IGameLoader {
       throw new Error('This game no longer exists');
     }
     recordReplayTrack(game);
-    return Database.getInstance().saveGame(game).then(() => {
+    return Database.getInstance().saveGame(game).then(async () => {
+      await this.saveSummary(game);
       // Running-game rows show generation/progress; keep open lobby pages current without polling quickly
       notifyLobbyEvent('lobby');
       // Player and spectator pages use this instead of the one-second waitingFor poll
@@ -312,6 +316,19 @@ export class GameLoader implements IGameLoader {
     logGameLifecycle('deleted', {id: gameId, reason, players: entry.playerNames.length});
   }
 
+  private async saveSummary(game: IGame): Promise<void> {
+    const store = Database.gameSummaries();
+    if (store === undefined) {
+      return;
+    }
+    try {
+      await store.saveGameSummary(storedGameSummary(game));
+    } catch (error) {
+      // The game itself is saved: a missing admin summary is rebuilt on the next admin page load
+      console.error(`Could not save the admin summary of ${game.id}`, error);
+    }
+  }
+
   /**
    * Entfernt eine Partie aus dem Cache und liefert den Eintrag fuers Loeschprotokoll
    * (deletedGamesLog.ts) – damit spaetere Aufrufe alter Links erklaeren koennen, was passiert ist.
@@ -325,6 +342,11 @@ export class GameLoader implements IGameLoader {
       .filter(([, participantGameId]) => participantGameId === gameId)
       .map(([participantId]) => participantId);
     participantIds.forEach((participantId) => d.participantIds.delete(participantId));
+    try {
+      await Database.gameSummaries()?.deleteGameSummary(gameId);
+    } catch (error) {
+      console.error(`Could not delete the admin summary of ${gameId}`, error);
+    }
     notifyGameGone(gameId);
     return {
       gameId,

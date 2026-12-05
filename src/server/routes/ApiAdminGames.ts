@@ -4,10 +4,9 @@ import {Context} from './IHandler';
 import {Request} from '../Request';
 import {Response} from '../Response';
 import {AdminGameSummary} from '../../common/admin/AdminGameSummary';
-import {localGameSummary} from '../admin/localGameSummary';
+import {GameId} from '../../common/Types';
 import {ImportedGamesStore} from '../admin/ImportedGamesStore';
-import {withoutAiTrainingGames} from '../aiTraining/aiTrainingGameIds';
-import {isAiOnlyGame} from '../aiTraining/aiOnlyGames';
+import {loadAdminGameSummaries, visibleAdminGameSummary} from '../admin/adminGameSummaries';
 import {Database} from '../database/Database';
 import {IGameStorage} from '../database/GameStorage';
 
@@ -21,19 +20,12 @@ export class ApiAdminGames extends Handler {
   }
 
   public override async get(_req: Request, res: Response, ctx: Context): Promise<void> {
-    // AI training games are only for watching from the lobby (aiTrainingGameIds.ts)
-    const ledger = withoutAiTrainingGames(await ctx.gameLoader.getIds());
+    // AI training games are filtered inside, like games without a human player
+    const entries = await loadAdminGameSummaries(ctx.gameLoader);
     const sizes = await this.storage()?.storageSizes();
-    const localSummaries: Array<AdminGameSummary> = [];
-    for (const {gameId} of ledger) {
-      const game = await ctx.gameLoader.getGame(gameId);
-      // A broken game state must not break the whole overview; games without a human belong to the AI training (aiOnlyGames.ts)
-      if (game !== undefined && !isAiOnlyGame(game)) {
-        const summary = localGameSummary(game);
-        const storage = sizes?.get(gameId);
-        localSummaries.push(storage === undefined ? summary : {...summary, storage});
-      }
-    }
+    const localSummaries: Array<AdminGameSummary> = entries.map((entry) => {
+      return visibleAdminGameSummary(entry, sizes?.get(entry.summary.id as GameId));
+    });
     const summaries = [...localSummaries, ...this.importedGames.list()]
       .sort((first, second) => second.createdTimeMs - first.createdTimeMs);
     responses.writeJson(res, ctx, summaries);

@@ -14,10 +14,11 @@ import {toID} from '../../common/utils/utils';
 import {SQLiteGameLogs, StoredSave} from './SQLiteGameLogs';
 import {IGameStorage} from './GameStorage';
 import {AdminGameStorage} from '../../common/admin/AdminGameStorage';
+import {IGameSummaryStore, StoredGameSummary} from './GameSummaryStore';
 
 export const IN_MEMORY_SQLITE_PATH = ':memory:';
 
-export class SQLite implements IDatabase, IGameStorage {
+export class SQLite implements IDatabase, IGameStorage, IGameSummaryStore {
   private _db: BetterSqlite3.Database | undefined;
   // Game logs once per game instead of in every save (fork, SQLiteGameLogs.ts)
   private readonly gameLogs = new SQLiteGameLogs(() => this.db);
@@ -48,6 +49,7 @@ export class SQLite implements IDatabase, IGameStorage {
     await this.asyncRun('CREATE TABLE IF NOT EXISTS games(game_id varchar, players integer, save_id integer, game text, status text default \'running\', created_time timestamp default (strftime(\'%s\', \'now\')), PRIMARY KEY (game_id, save_id))');
     await this.asyncRun('CREATE TABLE IF NOT EXISTS participants(game_id varchar, participant varchar, PRIMARY KEY (game_id, participant))');
     await this.asyncRun('CREATE TABLE IF NOT EXISTS game_results(game_id varchar not null, seed_game_id varchar, players integer, generations integer, game_options text, scores text, PRIMARY KEY (game_id))');
+    await this.asyncRun('CREATE TABLE IF NOT EXISTS game_summaries(game_id varchar NOT NULL, summary text NOT NULL, updated_time integer NOT NULL, PRIMARY KEY (game_id))');
     await this.asyncRun(
       `CREATE TABLE IF NOT EXISTS completed_game(
       game_id varchar not null,
@@ -164,6 +166,7 @@ export class SQLite implements IDatabase, IGameStorage {
         const deleteResult = await this.asyncRun(`DELETE FROM games WHERE game_id in ( ${placeholders} )`, [...gameIds]);
         console.log(`Purged ${deleteResult.changes} rows from games`);
         const deleteParticipantsResult = await this.asyncRun(`DELETE FROM participants WHERE game_id in ( ${placeholders} )`, [...gameIds]);
+        await this.asyncRun(`DELETE FROM game_summaries WHERE game_id in ( ${placeholders} )`, [...gameIds]);
         gameIds.forEach((gameId) => this.gameLogs.delete(gameId));
         console.log(`Purged ${deleteParticipantsResult.changes} rows from participants`);
       }
@@ -193,7 +196,7 @@ export class SQLite implements IDatabase, IGameStorage {
 
   async deleteGame(gameId: GameId): Promise<void> {
     // All tables that know a game_id – otherwise participant links remain pointing to a game that no longer exists
-    for (const table of ['games', 'participants', 'game_results', 'completed_game']) {
+    for (const table of ['games', 'participants', 'game_results', 'completed_game', 'game_summaries']) {
       await this.asyncRun(`DELETE FROM ${table} WHERE game_id = ?`, [gameId]);
     }
     this.gameLogs.delete(gameId);
@@ -251,6 +254,26 @@ export class SQLite implements IDatabase, IGameStorage {
       return Promise.resolve();
     }
     return this.runQuietly('DELETE FROM games WHERE rowid IN (SELECT rowid FROM games WHERE game_id = ? ORDER BY save_id DESC LIMIT ?)', [gameId, rollbackCount]);
+  }
+
+  public async getGameSummaries(): Promise<ReadonlyMap<GameId, StoredGameSummary>> {
+    const rows = await this.asyncAll<{game_id: GameId, summary: string}>('SELECT game_id, summary FROM game_summaries');
+    return new Map(rows.map((row) => [row.game_id, JSON.parse(row.summary) as StoredGameSummary]));
+  }
+
+  public async getGameSummary(gameId: GameId): Promise<StoredGameSummary | undefined> {
+    const row = await this.asyncGet<{summary: string}>('SELECT summary FROM game_summaries WHERE game_id = ?', [gameId]);
+    return row === undefined ? undefined : JSON.parse(row.summary) as StoredGameSummary;
+  }
+
+  public async saveGameSummary(entry: StoredGameSummary): Promise<void> {
+    await this.asyncRun(
+      'INSERT INTO game_summaries (game_id, summary, updated_time) VALUES (?, ?, ?) ON CONFLICT (game_id) DO UPDATE SET summary = excluded.summary, updated_time = excluded.updated_time',
+      [entry.summary.id, JSON.stringify(entry), Math.floor(Date.now() / 1000)]);
+  }
+
+  public async deleteGameSummary(gameId: GameId): Promise<void> {
+    await this.asyncRun('DELETE FROM game_summaries WHERE game_id = ?', [gameId]);
   }
 
   public storageSizes(): Promise<ReadonlyMap<GameId, AdminGameStorage>> {
