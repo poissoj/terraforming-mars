@@ -32,6 +32,10 @@ export class SQLiteGameLogs {
     if (!columns.some((column) => column.name === 'log_length')) {
       this.db().exec('ALTER TABLE games ADD COLUMN log_length integer');
     }
+    if (!columns.some((column) => column.name === 'state_bytes')) {
+      this.db().exec('ALTER TABLE games ADD COLUMN state_bytes integer');
+    }
+    this.backfillStateBytes();
     this.maybeReclaimSpace();
   }
 
@@ -40,6 +44,25 @@ export class SQLiteGameLogs {
    * shrinking it rewrites the whole database and blocks the server meanwhile (about a minute for 4 GB), so it
    * happens once at the start after a conversion, before anybody plays (servers update while nobody plays).
    */
+  /**
+   * One-time migration: the size of a state used to be computed by reading every game row. Keep it in the
+   * row so listing games only sums small integers. The size is in bytes, as octet_length(game) was.
+   */
+  private backfillStateBytes(): void {
+    const missing = this.db().prepare<[], {count: number}>('SELECT COUNT(*) AS count FROM games WHERE state_bytes IS NULL').get()?.count ?? 0;
+    if (missing === 0) {
+      return;
+    }
+    const start = Date.now();
+    try {
+      this.db().exec('UPDATE games SET state_bytes = octet_length(game) WHERE state_bytes IS NULL');
+      console.log(`SQLite: filled state sizes for ${missing} saves in ${Math.round((Date.now() - start) / 1000)} s`);
+    } catch (error) {
+      // The fallback in storageSizes still gives correct values, only more slowly
+      console.error('SQLite: filling state sizes failed; the next start tries again:', error);
+    }
+  }
+
   private maybeReclaimSpace(): void {
     if (this.db().prepare('SELECT 1 FROM game_storage_tasks WHERE name = ?').get('vacuum') === undefined) {
       return;
@@ -125,7 +148,7 @@ export class SQLiteGameLogs {
       return this.sizes.byGame;
     }
     const rows = this.db().prepare<[], {game_id: GameId, bytes: number, legacy: number}>(
-      'SELECT game_id, SUM(octet_length(game)) AS bytes, SUM(log_length IS NULL) AS legacy FROM games GROUP BY game_id').all();
+      'SELECT game_id, SUM(COALESCE(state_bytes, octet_length(game))) AS bytes, SUM(log_length IS NULL) AS legacy FROM games GROUP BY game_id').all();
     const logs = new Map(this.db().prepare<[], {game_id: GameId, bytes: number}>('SELECT game_id, octet_length(log) AS bytes FROM game_logs').all()
       .map((row) => [row.game_id, row.bytes]));
     const byGame = new Map<GameId, AdminGameStorage>();
@@ -194,8 +217,9 @@ export class SQLiteGameLogs {
       throw new Error('its log is not the start of the stored log');
     }
     const {gameLog: _gameLog, ...state} = original;
-    this.db().prepare('UPDATE games SET game = ?, log_length = ? WHERE game_id = ? AND save_id = ?')
-      .run(JSON.stringify(state), log.length, gameId, saveId);
+    const stateJSON = JSON.stringify(state);
+    this.db().prepare('UPDATE games SET game = ?, log_length = ?, state_bytes = ? WHERE game_id = ? AND save_id = ?')
+      .run(stateJSON, log.length, Buffer.byteLength(stateJSON, 'utf8'), gameId, saveId);
     const written = this.db().prepare<[GameId, number], StoredSave>('SELECT game, log_length FROM games WHERE game_id = ? AND save_id = ?').get(gameId, saveId);
     if (written === undefined || !isDeepStrictEqual(this.compose(gameId, written), original)) {
       throw new Error('it does not read back as before');
@@ -204,7 +228,7 @@ export class SQLiteGameLogs {
 
   private sizeOf(gameId: GameId): AdminGameStorage | undefined {
     const row = this.db().prepare<[GameId], {bytes: number | null, legacy: number | null}>(
-      'SELECT SUM(octet_length(game)) AS bytes, SUM(log_length IS NULL) AS legacy FROM games WHERE game_id = ?').get(gameId);
+      'SELECT SUM(COALESCE(state_bytes, octet_length(game))) AS bytes, SUM(log_length IS NULL) AS legacy FROM games WHERE game_id = ?').get(gameId);
     if (row === undefined || row.bytes === null) {
       return undefined;
     }

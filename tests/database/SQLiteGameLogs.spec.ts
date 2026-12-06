@@ -18,8 +18,8 @@ class TestSQLite extends SQLite {
 }
 
 function rows(db: TestSQLite, gameId: GameId) {
-  return db.database.prepare<[GameId], {save_id: number, game: string, log_length: number | null}>(
-    'SELECT save_id, game, log_length FROM games WHERE game_id = ? ORDER BY save_id').all(gameId);
+  return db.database.prepare<[GameId], {save_id: number, game: string, log_length: number | null, state_bytes: number | null}>(
+    'SELECT save_id, game, log_length, state_bytes FROM games WHERE game_id = ? ORDER BY save_id').all(gameId);
 }
 
 /** Saves of the old format: every row the whole game with its log, no log_length, no game_logs entry. */
@@ -52,6 +52,7 @@ describe('SQLiteGameLogs', () => {
     }
     const stored = rows(db, game.id);
     expect(stored.map((row) => row.log_length)).deep.eq(logs);
+    expect(stored.every((row) => row.state_bytes === Buffer.byteLength(row.game, 'utf8'))).is.true;
     expect(stored.every((row) => JSON.parse(row.game).gameLog === undefined)).is.true;
     for (let saveId = 0; saveId < 4; saveId++) {
       expect((await db.getGameVersion(game.id, saveId)).gameLog.length).eq(logs[saveId]);
@@ -74,6 +75,7 @@ describe('SQLiteGameLogs', () => {
     expect(after?.compact).is.true;
     expect(after!.bytes).lessThan(before.bytes);
     expect(rows(db, game.id).every((row) => row.log_length !== null)).is.true;
+    expect(rows(db, game.id).every((row) => row.state_bytes === Buffer.byteLength(row.game, 'utf8'))).is.true;
     for (let saveId = 0; saveId < states.length; saveId++) {
       expect(await db.getGameVersion(game.id, saveId)).deep.eq(states[saveId]);
     }
@@ -145,6 +147,26 @@ describe('SQLiteGameLogs', () => {
     game.gameLog = [];
     await db.saveGame(game);
     expect((await db.getGame(game.id)).gameLog.length).eq(length);
+  });
+
+  it('fills the stored state size for old saves at the next start', async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'sqlite-state-bytes-'));
+    const file = path.join(folder, 'game.db');
+    try {
+      const first = new TestSQLite(file);
+      await first.initialize();
+      const [game] = testGame(2);
+      insertOldSaves(first, game, 3);
+      expect(rows(first, game.id).every((row) => row.state_bytes === null)).is.true;
+      first.database.close();
+
+      const next = new TestSQLite(file);
+      await next.initialize();
+      expect(rows(next, game.id).every((row) => row.state_bytes !== null)).is.true;
+      next.database.close();
+    } finally {
+      fs.rmSync(folder, {recursive: true, force: true});
+    }
   });
 
   it('gives the space of converted games back to the disk at the next start', async () => {

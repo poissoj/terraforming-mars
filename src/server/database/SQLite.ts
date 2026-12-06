@@ -221,8 +221,8 @@ export class SQLite implements IDatabase, IGameStorage, IGameSummaryStore {
     try {
       this.db.transaction(() => {
         const {stateJSON, logLength} = this.gameLogs.store(game.id, game.lastSaveId, game.serialize());
-        this.db.prepare('INSERT INTO games (game_id, save_id, game, players, log_length) VALUES (?, ?, ?, ?, ?) ON CONFLICT (game_id, save_id) DO UPDATE SET game = excluded.game, log_length = excluded.log_length')
-          .run(game.id, game.lastSaveId, stateJSON, game.players.length, logLength);
+        this.db.prepare('INSERT INTO games (game_id, save_id, game, players, log_length, state_bytes) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (game_id, save_id) DO UPDATE SET game = excluded.game, log_length = excluded.log_length, state_bytes = excluded.state_bytes')
+          .run(game.id, game.lastSaveId, stateJSON, game.players.length, logLength, Buffer.byteLength(stateJSON, 'utf8'));
       })();
     } catch (err) {
       console.error('SQLite:saveGame', err);
