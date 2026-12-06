@@ -36,6 +36,8 @@ export class SQLiteGameLogs {
       this.db().exec('ALTER TABLE games ADD COLUMN state_bytes integer');
     }
     this.backfillStateBytes();
+    // Covering index: storageSizes sums only these small columns, without reading the game JSON rows
+    this.db().exec('CREATE INDEX IF NOT EXISTS games_size_idx ON games(game_id, state_bytes, log_length)');
     this.maybeReclaimSpace();
   }
 
@@ -148,7 +150,7 @@ export class SQLiteGameLogs {
       return this.sizes.byGame;
     }
     const rows = this.db().prepare<[], {game_id: GameId, bytes: number, legacy: number}>(
-      'SELECT game_id, SUM(COALESCE(state_bytes, octet_length(game))) AS bytes, SUM(log_length IS NULL) AS legacy FROM games GROUP BY game_id').all();
+      `SELECT game_id, ${this.stateBytesExpression()} AS bytes, SUM(log_length IS NULL) AS legacy FROM games GROUP BY game_id`).all();
     const logs = new Map(this.db().prepare<[], {game_id: GameId, bytes: number}>('SELECT game_id, octet_length(log) AS bytes FROM game_logs').all()
       .map((row) => [row.game_id, row.bytes]));
     const byGame = new Map<GameId, AdminGameStorage>();
@@ -226,9 +228,15 @@ export class SQLiteGameLogs {
     }
   }
 
+  /** The fast form once the migration is complete; the old form only if a row still lacks its size. */
+  private stateBytesExpression(): string {
+    const missing = this.db().prepare('SELECT 1 FROM games WHERE state_bytes IS NULL LIMIT 1').get();
+    return missing === undefined ? 'SUM(state_bytes)' : 'SUM(COALESCE(state_bytes, octet_length(game)))';
+  }
+
   private sizeOf(gameId: GameId): AdminGameStorage | undefined {
     const row = this.db().prepare<[GameId], {bytes: number | null, legacy: number | null}>(
-      'SELECT SUM(COALESCE(state_bytes, octet_length(game))) AS bytes, SUM(log_length IS NULL) AS legacy FROM games WHERE game_id = ?').get(gameId);
+      `SELECT ${this.stateBytesExpression()} AS bytes, SUM(log_length IS NULL) AS legacy FROM games WHERE game_id = ?`).get(gameId);
     if (row === undefined || row.bytes === null) {
       return undefined;
     }

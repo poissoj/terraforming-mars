@@ -42,6 +42,13 @@ describe('SQLiteGameLogs', () => {
     await db.initialize();
   });
 
+  it('has a covering index for the storage sizes', async () => {
+    const index = db.database.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'games_size_idx'").get();
+    expect(index).deep.eq({name: 'games_size_idx'});
+    const plan = db.database.prepare<[], {detail: string}>('EXPLAIN QUERY PLAN SELECT game_id, SUM(state_bytes), SUM(log_length IS NULL) FROM games GROUP BY game_id').all();
+    expect(plan.some((row) => row.detail.includes('games_size_idx'))).is.true;
+  });
+
   it('stores the log once and still gives every save its own log', async () => {
     const [game] = testGame(2);
     const logs: Array<number> = [];
