@@ -19,7 +19,7 @@ import {tx} from '@/server/database/tx';
 import {IGameSummaryStore, StoredGameSummary} from './GameSummaryStore';
 
 
-type StoredSerializedGame = Omit<SerializedGame, 'gameOptions' | 'gameLog'> & {logLength: number};
+type StoredSerializedGame = Omit<SerializedGame, 'gameOptions' | 'gameLog' | 'replayTrack'> & {logLength: number, replayTrackLength?: number};
 
 export const POSTGRESQL_TABLES = ['game', 'games', 'game_results', 'participants', 'completed_game', 'session'] as const;
 
@@ -114,11 +114,12 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
       created_time timestamp default now(),
       PRIMARY KEY (game_id, save_id));
 
-    /* A single game, storing the log and the options. Normalizing out some of the game state. */
+    /* A single game, storing the log, the options and the replay track. Normalizing out some of the game state. */
     CREATE TABLE IF NOT EXISTS game(
       game_id varchar NOT NULL,
       log text NOT NULL,
       options text NOT NULL,
+      replay_track text,
       status text default 'running' NOT NULL,
       created_time timestamp default now() NOT NULL,
       PRIMARY KEY (game_id));
@@ -166,6 +167,8 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
     // games.game_compressed is already in the CREATE TABLE above for fresh databases;
     // this covers databases where the table already existed without it.
     await this.pool.query('ALTER TABLE games ADD COLUMN IF NOT EXISTS game_compressed bytea;');
+    // Same for the replay track: databases created before it was stored once per game.
+    await this.pool.query('ALTER TABLE game ADD COLUMN IF NOT EXISTS replay_track text;');
   }
 
   public async getPlayerCount(gameId: GameId): Promise<number> {
@@ -205,9 +208,9 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
     throw new Error('games row has neither game nor game_compressed set');
   }
 
-  private compose(game: string, log: string, options: string): SerializedGame {
-    const stored: StoredSerializedGame = parseInterned(game);
-    const {logLength, ...remainder} = stored;
+  private compose(game: string, log: string, options: string, replayTrack: string | null): SerializedGame {
+    const stored = parseInterned<StoredSerializedGame & {replayTrack?: SerializedGame['replayTrack']}>(game);
+    const {logLength, replayTrackLength, replayTrack: storedTrack, ...remainder} = stored;
 
     const gameLog: Array<LogMessage> = parseInterned(log);
     // If this is part of an undo operation, delete the end
@@ -216,7 +219,21 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
       gameLog.length = logLength;
     }
     const gameOptions: GameOptions = parseInterned(options);
-    return {...remainder, gameOptions, gameLog};
+    let replay: SerializedGame['replayTrack'];
+    if (replayTrackLength === undefined || replayTrackLength === null) {
+      // Old saves carry their own track (or none at all).
+      replay = storedTrack ?? [];
+    } else {
+      const track = replayTrack === null ? undefined : parseInterned<NonNullable<SerializedGame['replayTrack']>>(replayTrack);
+      if (track === undefined || track.length < replayTrackLength) {
+        throw new Error(`the stored replay track is shorter than the save needs (${track?.length ?? 0} < ${replayTrackLength})`);
+      }
+      if (track.length > replayTrackLength) {
+        track.length = replayTrackLength;
+      }
+      replay = track;
+    }
+    return {...remainder, gameOptions, gameLog, replayTrack: replay};
   }
 
   public async getGameId(participantId: ParticipantId): Promise<GameId> {
@@ -248,7 +265,8 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
         games.game as game,
         games.game_compressed as game_compressed,
         game.log as log,
-        game.options as options
+        game.options as options,
+        game.replay_track as replay_track
       FROM games
       INNER JOIN game on game.game_id = games.game_id
       WHERE games.game_id = $1
@@ -260,7 +278,7 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
       throw new Error(`Game ${gameId} not found`);
     }
     const row = res.rows[0];
-    return this.compose(this.resolveGameText(row), row.log, row.options);
+    return this.compose(this.resolveGameText(row), row.log, row.options, row.replay_track);
   }
 
   async getGameVersion(gameId: GameId, saveId: number): Promise<SerializedGame> {
@@ -269,7 +287,8 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
         games.game as game,
         games.game_compressed as game_compressed,
         game.log as log,
-        game.options as options
+        game.options as options,
+        game.replay_track as replay_track
       FROM games
       INNER JOIN game on game.game_id = games.game_id
       WHERE games.game_id = $1
@@ -281,7 +300,7 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
       throw new Error(`Game ${gameId} not found at save_id ${saveId}`);
     }
     const row = res.rows[0];
-    return this.compose(this.resolveGameText(row), row.log, row.options);
+    return this.compose(this.resolveGameText(row), row.log, row.options, row.replay_track);
   }
 
   // Not part of IDatabase: void/callback-based, so MetricsDelegate can't observe its completion or
@@ -381,13 +400,13 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
     const serialized = game.serialize();
     const options = JSON.stringify(serialized.gameOptions);
     const log = JSON.stringify(serialized.gameLog);
+    const replayTrack = JSON.stringify(serialized.replayTrack ?? []);
 
-    // TODO(kberg): Figure out why gameLog and gameOptions are still being written so this can be typed as StoredSerializedGame again.
-    const storedSerialized = {
-      ...serialized,
+    const {gameLog: _gameLog, gameOptions: _gameOptions, replayTrack: _replayTrack, ...state} = serialized;
+    const storedSerialized: StoredSerializedGame = {
+      ...state,
       logLength: game.gameLog.length,
-      gameLog: [],
-      gameOptions: {},
+      replayTrackLength: (serialized.replayTrack ?? []).length,
     };
     const gameJSON = JSON.stringify(storedSerialized);
     const gameCompressed = this.compressOnWrite ? compressToBrotli(gameJSON) : null;
@@ -409,11 +428,11 @@ export class PostgreSQL implements IDatabase, IGameSummaryStore {
           [game.id, game.lastSaveId, this.compressOnWrite ? null : gameJSON, this.compressOnWrite ? gameCompressed : null, game.players.length]);
 
         await client.query(
-          `INSERT INTO game (game_id, log, options)
-          VALUES ($1, $2, $3)
+          `INSERT INTO game (game_id, log, options, replay_track)
+          VALUES ($1, $2, $3, $4)
           ON CONFLICT (game_id)
-          DO UPDATE SET log = $2`,
-          [game.id, log, options]);
+          DO UPDATE SET log = $2, replay_track = $4`,
+          [game.id, log, options, replayTrack]);
 
         game.lastSaveId = thisSaveId + 1;
 

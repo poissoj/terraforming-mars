@@ -72,7 +72,8 @@ export class InMemoryDatabase implements IDatabase {
     while (row.length <= game.lastSaveId) {
       row.push(undefined);
     }
-    row[game.lastSaveId] = game.serialize();
+    // Deep copy: a real database stores a snapshot, not the live arrays.
+    row[game.lastSaveId] = JSON.parse(JSON.stringify(game.serialize()));
     game.lastSaveId++;
     return Promise.resolve();
   }

@@ -95,7 +95,7 @@ export class SQLite implements IDatabase, IGameStorage, IGameSummaryStore {
 
   public async getGame(gameId: GameId): Promise<SerializedGame> {
     // Retrieve last save from database
-    const row = await this.asyncGet<StoredSave>('SELECT game, log_length FROM games WHERE game_id = ? ORDER BY save_id DESC LIMIT 1', [gameId]);
+    const row = await this.asyncGet<StoredSave>('SELECT game, log_length, replay_track_length FROM games WHERE game_id = ? ORDER BY save_id DESC LIMIT 1', [gameId]);
     if (row === undefined) {
       throw new Error(`bad game id ${gameId}`);
     }
@@ -124,7 +124,7 @@ export class SQLite implements IDatabase, IGameStorage, IGameSummaryStore {
   }
 
   public async getGameVersion(gameId: GameId, saveId: number): Promise<SerializedGame> {
-    const sql = 'SELECT game_id, game, log_length FROM games WHERE game_id = ? and save_id = ?';
+    const sql = 'SELECT game_id, game, log_length, replay_track_length FROM games WHERE game_id = ? and save_id = ?';
     const row = await this.asyncGet<StoredSave & {game_id: GameId}>(sql, [gameId, saveId]);
     if (row === undefined || row.game_id === undefined || row.game === undefined) {
       throw new Error(`Game ${gameId} not found`);
@@ -220,9 +220,9 @@ export class SQLite implements IDatabase, IGameStorage, IGameSummaryStore {
     // Insert: the state in the row, the log once per game (SQLiteGameLogs.ts)
     try {
       this.db.transaction(() => {
-        const {stateJSON, logLength} = this.gameLogs.store(game.id, game.lastSaveId, game.serialize());
-        this.db.prepare('INSERT INTO games (game_id, save_id, game, players, log_length, state_bytes) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (game_id, save_id) DO UPDATE SET game = excluded.game, log_length = excluded.log_length, state_bytes = excluded.state_bytes')
-          .run(game.id, game.lastSaveId, stateJSON, game.players.length, logLength, Buffer.byteLength(stateJSON, 'utf8'));
+        const {stateJSON, logLength, replayTrackLength} = this.gameLogs.store(game.id, game.lastSaveId, game.serialize());
+        this.db.prepare('INSERT INTO games (game_id, save_id, game, players, log_length, replay_track_length, state_bytes) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (game_id, save_id) DO UPDATE SET game = excluded.game, log_length = excluded.log_length, replay_track_length = excluded.replay_track_length, state_bytes = excluded.state_bytes')
+          .run(game.id, game.lastSaveId, stateJSON, game.players.length, logLength, replayTrackLength, Buffer.byteLength(stateJSON, 'utf8'));
       })();
     } catch (err) {
       console.error('SQLite:saveGame', err);

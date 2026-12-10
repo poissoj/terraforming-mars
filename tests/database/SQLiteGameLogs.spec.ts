@@ -18,11 +18,11 @@ class TestSQLite extends SQLite {
 }
 
 function rows(db: TestSQLite, gameId: GameId) {
-  return db.database.prepare<[GameId], {save_id: number, game: string, log_length: number | null, state_bytes: number | null}>(
-    'SELECT save_id, game, log_length, state_bytes FROM games WHERE game_id = ? ORDER BY save_id').all(gameId);
+  return db.database.prepare<[GameId], {save_id: number, game: string, log_length: number | null, replay_track_length: number | null, state_bytes: number | null}>(
+    'SELECT save_id, game, log_length, replay_track_length, state_bytes FROM games WHERE game_id = ? ORDER BY save_id').all(gameId);
 }
 
-/** Saves of the old format: every row the whole game with its log, no log_length, no game_logs entry. */
+/** Saves of the old format: every row the whole game with its log, options and track, no lengths, no game_logs entry. */
 function insertOldSaves(db: TestSQLite, game: IGame, moves: number): Array<unknown> {
   const states: Array<unknown> = [];
   for (let saveId = 0; saveId < moves; saveId++) {
@@ -72,6 +72,32 @@ describe('SQLiteGameLogs', () => {
     expect(restored.gameLog.length).eq(logs[1]);
   });
 
+  it('stores the game options and the replay track once and gives every save its own', async () => {
+    const [game] = testGame(2);
+    game.replayTrack.push({line: 0});
+    const track1 = JSON.parse(JSON.stringify(game.replayTrack));
+    await db.saveGame(game);
+    game.replayTrack.push({line: 1});
+    const track2 = JSON.parse(JSON.stringify(game.replayTrack));
+    await db.saveGame(game);
+
+    const stored = rows(db, game.id);
+    expect(stored.map((row) => row.replay_track_length)).deep.eq([track1.length, track2.length]);
+    expect(stored.every((row) => JSON.parse(row.game).gameOptions === undefined)).is.true;
+    expect(stored.every((row) => JSON.parse(row.game).replayTrack === undefined)).is.true;
+    expect(stored.every((row) => row.state_bytes === Buffer.byteLength(row.game, 'utf8'))).is.true;
+
+    const first = await db.getGameVersion(game.id, 0);
+    expect(first.replayTrack).deep.eq(track1);
+    expect(first.gameOptions).deep.eq(JSON.parse(JSON.stringify(game.gameOptions)));
+    expect((await db.getGameVersion(game.id, 1)).replayTrack).deep.eq(track2);
+    expect((await db.getGame(game.id)).replayTrack).deep.eq(track2);
+
+    // Undo: the newest save goes, the game goes on with the track of the older one.
+    await db.deleteGameNbrSaves(game.id, 1);
+    expect((await db.getGame(game.id)).replayTrack).deep.eq(track1);
+  });
+
   it('converts old saves, each exactly as before, and reports the smaller space', async () => {
     const [game] = testGame(2);
     const states = insertOldSaves(db, game, 6);
@@ -82,6 +108,9 @@ describe('SQLiteGameLogs', () => {
     expect(after?.compact).is.true;
     expect(after!.bytes).lessThan(before.bytes);
     expect(rows(db, game.id).every((row) => row.log_length !== null)).is.true;
+    expect(rows(db, game.id).every((row) => row.replay_track_length !== null)).is.true;
+    expect(rows(db, game.id).every((row) => JSON.parse(row.game).gameOptions === undefined)).is.true;
+    expect(rows(db, game.id).every((row) => JSON.parse(row.game).replayTrack === undefined)).is.true;
     expect(rows(db, game.id).every((row) => row.state_bytes === Buffer.byteLength(row.game, 'utf8'))).is.true;
     for (let saveId = 0; saveId < states.length; saveId++) {
       expect(await db.getGameVersion(game.id, saveId)).deep.eq(states[saveId]);

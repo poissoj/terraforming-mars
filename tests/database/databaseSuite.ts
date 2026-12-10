@@ -302,6 +302,28 @@ export function describeDatabaseSuite<T extends ITestDatabase>(dtor: DatabaseTes
       await expect(db.getGameVersion('game-id-123', 0)).to.be.rejectedWith(/Game game-id-123 not found/);
     });
 
+    it('keeps each save\'s replay track and game options', async () => {
+      const player = TestPlayer.BLACK.newPlayer();
+      const game = Game.newInstance('game-id-1212', [player], player, 'spectatorid');
+      await db.lastSaveGamePromise;
+
+      // Replace the array instead of pushing: the in-memory test database keeps the
+      // serialized arrays by reference, unlike a real database.
+      game.replayTrack = [...game.replayTrack, {line: game.gameLog.length}];
+      const track1 = JSON.parse(JSON.stringify(game.replayTrack));
+      await db.saveGame(game);
+
+      game.replayTrack = [...game.replayTrack, {line: game.gameLog.length + 1}];
+      const track2 = JSON.parse(JSON.stringify(game.replayTrack));
+      await db.saveGame(game);
+
+      const first = await db.getGameVersion(game.id, 1);
+      expect(first.replayTrack).deep.eq(track1);
+      expect(first.gameOptions).deep.eq(JSON.parse(JSON.stringify(game.gameOptions)));
+      expect((await db.getGameVersion(game.id, 2)).replayTrack).deep.eq(track2);
+      expect((await db.getGame(game.id)).replayTrack).deep.eq(track2);
+    });
+
     it('saveGame updates in place when re-saving an existing saveId', async () => {
       const player = TestPlayer.BLACK.newPlayer();
       const game = Game.newInstance('game-id', [player], player, 'spectatorid');
