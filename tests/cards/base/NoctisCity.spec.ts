@@ -67,7 +67,7 @@ describe('NoctisCity', () => {
   });
 
   it('Cannot play when the Noctis space has an unaffordable adjacency cost', () => {
-    const [game, player, player2] = testGame(2, {expansions: {ares: true}});
+    const [game, player, player2] = testGame(2, {aresExtension: true});
     const noctis = game.board.getSpaceOrThrow(SpaceName.NOCTIS_CITY);
     const nuclearZoneSpace = game.board.getAdjacentSpaces(noctis)[0];
     nuclearZoneSpace.adjacency = {bonus: [], cost: 2};
@@ -82,7 +82,7 @@ describe('NoctisCity', () => {
   });
 
   it('Compatibility with Ares Nuclear Zone and maps without a dedicated space', () => {
-    const [game, player, player2] = testGame(2, {expansions: {ares: true}});
+    const [game, player, player2] = testGame(2, {aresExtension: true});
     game.board = EmptyBoard.newInstance();
     const citySpace = game.board.getSpaceOrThrow('35');
     const nuclearZoneSpace = game.board.getAdjacentSpaces(citySpace)[0];

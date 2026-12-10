@@ -102,7 +102,7 @@ describe('ArcadianCommunities', () => {
   });
 
   it('Can claim a hazard space without affording to cover it', () => {
-    [game, player] = testGame(2, {expansions: {ares: true}});
+    [game, player] = testGame(2, {aresExtension: true});
     board = game.board;
     const hazardSpace = board.getSpaceOrThrow('10');
     hazardSpace.tile = {tileType: TileType.DUST_STORM_MILD};

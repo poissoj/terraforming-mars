@@ -23,7 +23,7 @@ describe('MoholeArea', () => {
   });
 
   it('Ocean space next to Nuclear Zone is only available when affordable', () => {
-    const [game, player] = testGame(2, {expansions: {ares: true}});
+    const [game, player] = testGame(2, {aresExtension: true});
     const oceanSpace = game.board.getAvailableSpacesForOcean(player)[0];
     const nuclearZoneSpace = game.board.getAdjacentSpaces(oceanSpace).find((s) => s.spaceType === SpaceType.LAND && s.tile === undefined)!;
     nuclearZoneSpace.adjacency = {bonus: [], cost: 2};
