@@ -122,7 +122,7 @@ describe('drafting', () => {
       skipInitialShuffling: true,
       draftVariant: true,
     });
-    // Three cards in the pile and one discarded: the first player is dealt all four, the second none
+    // Three cards in the pile and one discarded: every player gets two cards, not four and none
     game.projectDeck.drawPile.splice(0);
     unshiftCards(game.projectDeck.drawPile, [CardName.ACQUIRED_COMPANY, CardName.CAPITAL, CardName.FISH]);
     game.projectDeck.discardPile.push(...cardsFromJSON([CardName.HACKERS]));
@@ -130,22 +130,15 @@ describe('drafting', () => {
     game.generation = 1;
     finishGeneration(game);
 
-    expect(draftSelection(player)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.CAPITAL, CardName.FISH, CardName.HACKERS]);
-    // Nothing to pick: before, this player got an input it could not answer and the game stood still
-    expect(otherPlayer.needsToDraft).is.false;
-    expect(otherPlayer.getWaitingFor()).not.instanceOf(SelectCard);
+    expect(draftSelection(player)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.CAPITAL]);
+    expect(draftSelection(otherPlayer)).deep.eq([CardName.FISH, CardName.HACKERS]);
 
     selectCard(player, CardName.CAPITAL);
-    // The hands move on: now only the other player has cards
-    expect(player.getWaitingFor()).is.undefined;
-    expect(draftSelection(otherPlayer)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.FISH, CardName.HACKERS]);
-
+    // The player may change their pick while the other one chooses.
+    expectReselect(player);
     selectCard(otherPlayer, CardName.FISH);
-    expect(otherPlayer.getWaitingFor()).is.undefined;
-    expect(draftSelection(player)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.HACKERS]);
 
-    selectCard(player, CardName.HACKERS);
-    // The last card goes on to the other player, and the research phase starts
+    // The last cards go to the other player, and the research phase starts
     expect(game.phase).eq(Phase.RESEARCH);
     expect(draftSelection(player)).deep.eq([CardName.CAPITAL, CardName.HACKERS]);
     expect(draftSelection(otherPlayer)).deep.eq([CardName.FISH, CardName.ACQUIRED_COMPANY]);
@@ -1135,6 +1128,62 @@ describe('drafting', () => {
         CardName.MUSK,
       ],
     });
+  });
+
+  it('2 player - project draft - short deck deals smaller hands', () => {
+    const [game, player, otherPlayer] = testGame(2, {
+      skipInitialShuffling: true,
+      draftVariant: true,
+    });
+    const deck = game.projectDeck;
+    deck.drawPile.length = 0;
+    deck.discardPile.length = 0;
+    unshiftCards(deck.drawPile, [
+      CardName.ACQUIRED_COMPANY,
+      CardName.BIOFERTILIZER_FACILITY,
+      CardName.CAPITAL,
+      CardName.DECOMPOSERS,
+      CardName.EARTH_OFFICE,
+      CardName.FISH]);
+
+    game.generation = 1;
+    finishGeneration(game);
+
+    expect(draftSelection(player)).deep.eq([
+      CardName.ACQUIRED_COMPANY,
+      CardName.BIOFERTILIZER_FACILITY,
+      CardName.CAPITAL]);
+    expect(draftSelection(otherPlayer)).deep.eq([
+      CardName.DECOMPOSERS,
+      CardName.EARTH_OFFICE,
+      CardName.FISH]);
+
+    selectCard(player, CardName.CAPITAL);
+    selectCard(otherPlayer, CardName.FISH);
+
+    selectCard(player, CardName.DECOMPOSERS);
+    selectCard(otherPlayer, CardName.ACQUIRED_COMPANY);
+
+    expect(game.phase).eq(Phase.RESEARCH);
+  });
+
+  it('2 player - project draft - too few cards left for everyone', () => {
+    const [game, player, otherPlayer] = testGame(2, {
+      skipInitialShuffling: true,
+      draftVariant: true,
+    });
+    const deck = game.projectDeck;
+    deck.drawPile.length = 0;
+    deck.discardPile.length = 0;
+    unshiftCards(deck.drawPile, [CardName.ACQUIRED_COMPANY]);
+
+    game.generation = 1;
+    finishGeneration(game);
+
+    expect(game.phase).eq(Phase.RESEARCH);
+    expect(draftSelection(player)).is.empty;
+    expect(draftSelection(otherPlayer)).is.empty;
+    expect(deck.drawPile.map(toName)).deep.eq([CardName.ACQUIRED_COMPANY]);
   });
 
   // Every initial draft includes project cards first.
