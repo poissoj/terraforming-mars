@@ -11,7 +11,7 @@ import {fakeColony} from './coloniesFixtures';
 import {tradeFees, tradeInput} from '@/client/components/colonies/tradeInput';
 
 const luna = fakeColony(ColonyName.LUNA, {trackPosition: 2});
-const io = fakeColony(ColonyName.IO, {visitor: 'blue'});
+const io = fakeColony(ColonyName.IO, {visitors: ['blue']});
 
 function tradeModel(): AndOptionsModel {
   const pay = (resource: string, amount: number) => ({type: 'option' as const, buttonLabel: '', title: {message: 'Pay ${0} ' + resource, data: [{type: LogMessageDataType.RAW_STRING as const, value: String(amount)}]}});
