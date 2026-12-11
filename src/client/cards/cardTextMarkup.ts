@@ -155,8 +155,8 @@ export const CARD_TEXT_MARKUP: Readonly<Record<string, string>> = {
   'Action: Gain 3 M€ per completed terraforming parameter.':
     '<note>Action: Gain 3 M€ per <b>completed</b> terraforming parameter.</note>',
   // Astra Mechanica
-  'RETURN UP TO 2 OF YOUR PLAYED EVENT CARDS TO YOUR HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.':
-    'Return up to 2 of your played event cards to your hand.<note>They may <b>not be cards that place special tiles</b>.</note>',
+  'CHOOSE 2 PROJECT CARDS FROM YOUR EVENT PILE AND TAKE THEM TO HAND. THEY MAY NOT BE CARDS THAT PLACE SPECIAL TILES.':
+    'Choose <b>2 project cards</b> from your event pile and take them to hand.<note>They may <b>not be cards that place special tiles</b>.</note>',
   // St. Joseph of Cupertino Mission
   'Action: Pay 5 M€ (STEEL MAY BE USED) to build 1 Cathedral in a city. Max 1 per city. City owner can pay 2 M€ to draw 1 card.':
     'Action: Pay 5 M€ (steel may be used) to build 1 Cathedral in a city. City owner can pay 2 M€ to draw 1 card.<note><b>Max 1 per city</b>.</note>',
