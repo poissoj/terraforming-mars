@@ -98,6 +98,24 @@ describe('SQLiteGameLogs', () => {
     expect((await db.getGame(game.id)).replayTrack).deep.eq(track1);
   });
 
+  it('converts a save written without its own options or replay track', async () => {
+    const [game] = testGame(2);
+    await db.saveGame(game);
+    const saveId = game.lastSaveId - 1;
+    const serialized = JSON.parse(JSON.stringify(game.serialize()));
+    const state = {...serialized, replayTrack: []};
+    delete state.gameOptions;
+    delete state.gameLog;
+    db.database.prepare('UPDATE games SET game = ?, log_length = ?, replay_track_length = NULL WHERE game_id = ? AND save_id = ?')
+      .run(JSON.stringify(state), serialized.gameLog.length, game.id, saveId);
+
+    const result = await db.compactGame(game.id);
+    expect(result?.compact).is.true;
+    const restored = await db.getGameVersion(game.id, saveId);
+    expect(restored.gameOptions).deep.eq(serialized.gameOptions);
+    expect(restored.replayTrack).deep.eq([]);
+  });
+
   it('converts old saves, each exactly as before, and reports the smaller space', async () => {
     const [game] = testGame(2);
     const states = insertOldSaves(db, game, 6);

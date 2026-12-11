@@ -344,6 +344,9 @@ export class SQLiteGameLogs {
         sharedLog.slice(0, row.log_length) as SerializedGame['gameLog'] :
         (original.gameLog ?? []);
     }
+    if (gameOptions === undefined && sharedOptions !== null) {
+      original.gameOptions = JSON.parse(sharedOptions);
+    }
     if (replayTrackLength !== null) {
       original.replayTrack = (sharedTrack ?? []).slice(0, replayTrackLength) as NonNullable<SerializedGame['replayTrack']>;
     } else {
