@@ -7,6 +7,7 @@ import {IN_MEMORY_SQLITE_PATH, SQLite} from '../../src/server/database/SQLite';
 import {GameId} from '../../src/common/Types';
 import {testGame} from '../TestGame';
 import {IGame} from '../../src/server/IGame';
+import {Game} from '../../src/server/Game';
 
 class TestSQLite extends SQLite {
   constructor(filename: string = IN_MEMORY_SQLITE_PATH) {
@@ -18,8 +19,8 @@ class TestSQLite extends SQLite {
 }
 
 function rows(db: TestSQLite, gameId: GameId) {
-  return db.database.prepare<[GameId], {save_id: number, game: string, log_length: number | null, replay_track_length: number | null, state_bytes: number | null}>(
-    'SELECT save_id, game, log_length, replay_track_length, state_bytes FROM games WHERE game_id = ? ORDER BY save_id').all(gameId);
+  return db.database.prepare<[GameId], {save_id: number, game: string, log_length: number | null, replay_track_length: number | null, replay_track_own: number, state_bytes: number | null}>(
+    'SELECT save_id, game, log_length, replay_track_length, replay_track_own, state_bytes FROM games WHERE game_id = ? ORDER BY save_id').all(gameId);
 }
 
 /** Saves of the old format: every row the whole game with its log, options and track, no lengths, no game_logs entry. */
@@ -114,6 +115,27 @@ describe('SQLiteGameLogs', () => {
     const restored = await db.getGameVersion(game.id, saveId);
     expect(restored.gameOptions).deep.eq(serialized.gameOptions);
     expect(restored.replayTrack).deep.eq([]);
+  });
+
+  it('marks a save that keeps its own replay track as converted', async () => {
+    const [game] = testGame(2);
+    await db.saveGame(game);
+    game.replayTrack = [...game.replayTrack, {line: game.gameLog.length}];
+    await db.saveGame(game);
+
+    const start = await db.getGameVersion(game.id, 0);
+    const old = Game.deserialize(start);
+    old.lastSaveId = 0;
+    old.replayTrack = [{line: 999}];
+    await db.saveGame(old);
+
+    const stored = rows(db, game.id);
+    expect(stored[0].replay_track_length).is.null;
+    expect(stored[0].replay_track_own).eq(1);
+
+    const result = await db.compactGame(game.id);
+    expect(result?.compact).is.true;
+    expect((await db.getGameVersion(game.id, 0)).replayTrack).deep.eq([{line: 999}]);
   });
 
   it('converts old saves, each exactly as before, and reports the smaller space', async () => {

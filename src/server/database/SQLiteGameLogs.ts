@@ -12,6 +12,8 @@ export type StoredSave = {
   game: string,
   log_length: number | null,
   replay_track_length: number | null,
+  /** 1: this save keeps its own replay track (it is not a prefix of the shared one). */
+  replay_track_own: number,
 };
 
 /** The parts of every save of a game that are stored once, in `game_logs`. */
@@ -65,6 +67,9 @@ export class SQLiteGameLogs {
     }
     if (!columns.some((column) => column.name === 'replay_track_length')) {
       this.db().exec('ALTER TABLE games ADD COLUMN replay_track_length integer');
+    }
+    if (!columns.some((column) => column.name === 'replay_track_own')) {
+      this.db().exec('ALTER TABLE games ADD COLUMN replay_track_own integer NOT NULL DEFAULT 0');
     }
     if (!columns.some((column) => column.name === 'state_bytes')) {
       this.db().exec('ALTER TABLE games ADD COLUMN state_bytes integer');
@@ -169,7 +174,7 @@ export class SQLiteGameLogs {
    * options and replay track. An older save written again keeps them as they are: it only refers to
    * them when its own copy is a prefix of the stored copy, otherwise the row keeps its own copy.
    */
-  public store(gameId: GameId, saveId: number, serialized: SerializedGame): {stateJSON: string, logLength: number | null, replayTrackLength: number | null} {
+  public store(gameId: GameId, saveId: number, serialized: SerializedGame): {stateJSON: string, logLength: number | null, replayTrackLength: number | null, replayTrackOwn: number} {
     this.sizes?.byGame.delete(gameId);
     const {gameLog, gameOptions, replayTrack, ...rest} = serialized;
     const state: Partial<SerializedGame> = rest;
@@ -187,7 +192,7 @@ export class SQLiteGameLogs {
     if (isNewest) {
       const track = replayTrack ?? [];
       this.writeShared(gameId, log, gameOptions, track);
-      return {stateJSON: JSON.stringify(state), logLength: log.length, replayTrackLength: track.length};
+      return {stateJSON: JSON.stringify(state), logLength: log.length, replayTrackLength: track.length, replayTrackOwn: 0};
     }
 
     if (shared?.options === null || shared?.options === undefined || !sameJSON(gameOptions, JSON.parse(shared.options))) {
@@ -195,6 +200,7 @@ export class SQLiteGameLogs {
     }
 
     let replayTrackLength: number | null;
+    let replayTrackOwn = 0;
     if (replayTrack === undefined) {
       replayTrackLength = 0;
     } else if (storedTrack !== undefined && isPrefix(replayTrack, storedTrack)) {
@@ -202,13 +208,14 @@ export class SQLiteGameLogs {
     } else {
       state.replayTrack = replayTrack;
       replayTrackLength = null;
+      replayTrackOwn = 1;
     }
 
     if (storedLog !== undefined && isPrefix(log, storedLog)) {
-      return {stateJSON: JSON.stringify(state), logLength: log.length, replayTrackLength};
+      return {stateJSON: JSON.stringify(state), logLength: log.length, replayTrackLength, replayTrackOwn};
     }
     state.gameLog = log;
-    return {stateJSON: JSON.stringify(state), logLength: null, replayTrackLength};
+    return {stateJSON: JSON.stringify(state), logLength: null, replayTrackLength, replayTrackOwn};
   }
 
   public delete(gameId: GameId): void {
@@ -229,7 +236,7 @@ export class SQLiteGameLogs {
       return this.sizes.byGame;
     }
     const rows = this.db().prepare<[], {game_id: GameId, bytes: number, legacy: number}>(
-      `SELECT game_id, ${this.stateBytesExpression()} AS bytes, SUM(log_length IS NULL OR replay_track_length IS NULL) AS legacy FROM games GROUP BY game_id`).all();
+      `SELECT game_id, ${this.stateBytesExpression()} AS bytes, SUM(log_length IS NULL OR (replay_track_length IS NULL AND replay_track_own = 0)) AS legacy FROM games GROUP BY game_id`).all();
     const shared = new Map(this.db().prepare<[], {game_id: GameId, bytes: number}>(
       'SELECT game_id, octet_length(log) + COALESCE(octet_length(options), 0) + COALESCE(octet_length(replay_track), 0) AS bytes FROM game_logs').all()
       .map((row) => [row.game_id, row.bytes]));
@@ -249,15 +256,15 @@ export class SQLiteGameLogs {
    */
   public async compactGame(gameId: GameId): Promise<AdminGameStorage | undefined> {
     const saveIds = this.db().prepare<[GameId], {save_id: number}>(
-      'SELECT save_id FROM games WHERE game_id = ? AND (log_length IS NULL OR replay_track_length IS NULL) ORDER BY save_id')
+      'SELECT save_id FROM games WHERE game_id = ? AND (log_length IS NULL OR (replay_track_length IS NULL AND replay_track_own = 0)) ORDER BY save_id')
       .all(gameId).map((row) => row.save_id);
     // The newest save carries the log, options and track every older save starts with. When they are
     // still in it, they become the game's shared copy, as long as the stored copy is their start (so
     // saves already converted keep theirs); this also mends a copy an older save written again
     // shortened before that could not happen any more (SQLiteGameLogs.store).
     const newest = this.db().prepare<[GameId], StoredSave>(
-      'SELECT game, log_length, replay_track_length FROM games WHERE game_id = ? ORDER BY save_id DESC LIMIT 1').get(gameId);
-    if (saveIds.length > 0 && newest !== undefined && (newest.log_length === null || newest.replay_track_length === null)) {
+      'SELECT game, log_length, replay_track_length, replay_track_own FROM games WHERE game_id = ? ORDER BY save_id DESC LIMIT 1').get(gameId);
+    if (saveIds.length > 0 && newest !== undefined && (newest.log_length === null || (newest.replay_track_length === null && newest.replay_track_own === 0))) {
       const state = JSON.parse(newest.game);
       const newestLog: Array<unknown> = state.gameLog ?? [];
       const newestTrack: Array<unknown> = state.replayTrack ?? [];
@@ -293,8 +300,8 @@ export class SQLiteGameLogs {
 
   private compactSave(gameId: GameId, saveId: number): void {
     const row = this.db().prepare<[GameId, number], StoredSave>(
-      'SELECT game, log_length, replay_track_length FROM games WHERE game_id = ? AND save_id = ?').get(gameId, saveId);
-    if (row === undefined || (row.log_length !== null && row.replay_track_length !== null)) {
+      'SELECT game, log_length, replay_track_length, replay_track_own FROM games WHERE game_id = ? AND save_id = ?').get(gameId, saveId);
+    if (row === undefined || (row.log_length !== null && (row.replay_track_length !== null || row.replay_track_own === 1))) {
       return;
     }
     const original: SerializedGame = JSON.parse(row.game);
@@ -322,21 +329,25 @@ export class SQLiteGameLogs {
     }
 
     let replayTrackLength: number | null = row.replay_track_length;
+    let replayTrackOwn = row.replay_track_own;
     if (replayTrackLength === null) {
       if (replayTrack === undefined) {
         replayTrackLength = 0;
+        replayTrackOwn = 0;
       } else if (sharedTrack !== undefined && isPrefix(replayTrack, sharedTrack)) {
         replayTrackLength = replayTrack.length;
+        replayTrackOwn = 0;
       } else {
         state.replayTrack = replayTrack;
+        replayTrackOwn = 1;
       }
     }
 
     const stateJSON = JSON.stringify(state);
-    this.db().prepare('UPDATE games SET game = ?, log_length = ?, replay_track_length = ?, state_bytes = ? WHERE game_id = ? AND save_id = ?')
-      .run(stateJSON, logLength, replayTrackLength, Buffer.byteLength(stateJSON, 'utf8'), gameId, saveId);
+    this.db().prepare('UPDATE games SET game = ?, log_length = ?, replay_track_length = ?, replay_track_own = ?, state_bytes = ? WHERE game_id = ? AND save_id = ?')
+      .run(stateJSON, logLength, replayTrackLength, replayTrackOwn, Buffer.byteLength(stateJSON, 'utf8'), gameId, saveId);
     const written = this.db().prepare<[GameId, number], StoredSave>(
-      'SELECT game, log_length, replay_track_length FROM games WHERE game_id = ? AND save_id = ?').get(gameId, saveId);
+      'SELECT game, log_length, replay_track_length, replay_track_own FROM games WHERE game_id = ? AND save_id = ?').get(gameId, saveId);
     // Saves already compacted for the log (or track) do not carry that property; compose gives
     // them the shared prefix back.
     if (logLength !== null) {
@@ -365,7 +376,7 @@ export class SQLiteGameLogs {
 
   private sizeOf(gameId: GameId): AdminGameStorage | undefined {
     const row = this.db().prepare<[GameId], {bytes: number | null, legacy: number | null}>(
-      `SELECT ${this.stateBytesExpression()} AS bytes, SUM(log_length IS NULL OR replay_track_length IS NULL) AS legacy FROM games WHERE game_id = ?`).get(gameId);
+      `SELECT ${this.stateBytesExpression()} AS bytes, SUM(log_length IS NULL OR (replay_track_length IS NULL AND replay_track_own = 0)) AS legacy FROM games WHERE game_id = ?`).get(gameId);
     if (row === undefined || row.bytes === null) {
       return undefined;
     }
