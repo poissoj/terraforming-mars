@@ -84,6 +84,8 @@ export class RustMirror {
   public static eventDirectory = EVENT_DIRECTORY;
   /** for testing */
   public static fallbackLog: RustFallbackLog = rustFallbackLog;
+  /** Games whose missing Rust answer was already recorded: one entry per game, not one per decision. */
+  private static readonly unavailable = new Set<GameId>();
 
   private game: IGame;
   private random: RandomRecord;
@@ -93,6 +95,8 @@ export class RustMirror {
   private broken: string | undefined = undefined;
   // the event file cannot be written: nothing more is recorded
   private fileBroken = false;
+  // This mirror already reported that it cannot answer (missing program or broken mirror)
+  private unavailableRecorded = false;
   // Bots in a row that died while being rebuilt; at MAX_REBUILD_FAILURES the TypeScript AI plays the rest of the game
   private rebuildFailures = 0;
   private readonly events: Array<StoredEvent>;
@@ -111,7 +115,25 @@ export class RustMirror {
   public static start(game: IGame, setup: Record<string, unknown>): void {
     fs.mkdirSync(RustMirror.eventDirectory, {recursive: true});
     fs.writeFileSync(RustMirror.file(game.id), JSON.stringify({setup}) + '\n');
+    RustMirror.unavailable.delete(game.id);
     RustMirror.mirrors.set(game.id, new RustMirror(game, setup, []));
+  }
+
+  /**
+   * Records that a Rust AI player of `game` got no Rust answer at all (no mirror for this game): the TypeScript AI
+   * decides instead. Once per game: a fallback entry per decision would flood the log and the admin dashboard.
+   */
+  public static recordUnavailable(game: IGame, input: PlayerInput, reason: string): void {
+    if (RustMirror.unavailable.has(game.id)) {
+      return;
+    }
+    RustMirror.unavailable.add(game.id);
+    RustMirror.fallbackLog.record({gameId: game.id, generation: game.generation, decision: decisionLabel(input), reason});
+  }
+
+  /** for testing: forgets the games whose missing Rust answer was already recorded */
+  public static resetUnavailableForTest(): void {
+    RustMirror.unavailable.clear();
   }
 
   /** The mirror of a game object; undefined for an outdated object of a game that was loaded again. */
@@ -162,8 +184,8 @@ export class RustMirror {
     try {
       fs.writeFileSync(RustMirror.file(game.id), [{setup: this.setup}, ...kept].map((line) => JSON.stringify(line)).join('\n') + '\n');
     } catch (error) {
-      this.broken = `event file: ${(error as Error).message}`;
       this.fileBroken = true;
+      this.markBroken(`event file: ${(error as Error).message}`);
     }
     for (const bot of this.bots.values()) {
       bot.close();
@@ -183,8 +205,8 @@ export class RustMirror {
     try {
       fs.appendFileSync(RustMirror.file(this.game.id), JSON.stringify(stored) + '\n');
     } catch (error) {
-      this.broken = `event file: ${(error as Error).message}`;
       this.fileBroken = true;
+      this.markBroken(`event file: ${(error as Error).message}`);
       return;
     }
     if (this.broken !== undefined) {
@@ -219,7 +241,11 @@ export class RustMirror {
    * search without its trace.
    */
   public async decideTraced(player: IPlayer, input: PlayerInput, level: AiLevel, trace: boolean, anchor?: InputResponse): Promise<RustDecision | undefined> {
-    if (this.broken !== undefined || !RustMirror.installed()) {
+    if (this.broken !== undefined) {
+      return undefined; // recorded once when it broke (markBroken)
+    }
+    if (!RustMirror.installed()) {
+      this.recordUnavailable(input, 'the Rust AI is not installed');
       return undefined;
     }
     const seat = this.game.players.indexOf(player);
@@ -240,6 +266,37 @@ export class RustMirror {
   /** Records a decision of this game the TypeScript AI makes instead of the Rust AI. */
   public recordFallback(input: PlayerInput, reason: string): void {
     RustMirror.fallbackLog.record({gameId: this.game.id, generation: this.game.generation, decision: decisionLabel(input), reason});
+  }
+
+  /** Records once that this mirror cannot answer, so the TypeScript AI decides instead. */
+  private recordUnavailable(input: PlayerInput, reason: string): void {
+    if (this.unavailableRecorded) {
+      return;
+    }
+    this.unavailableRecorded = true;
+    this.recordFallback(input, reason);
+  }
+
+  /**
+   * This mirror cannot follow the game any more: its bots end and its Rust AI players get the TypeScript AI for the
+   * rest of the game. Recorded once, with the decision that hit the problem.
+   */
+  private markBroken(reason: string, input?: PlayerInput): void {
+    if (this.broken === undefined) {
+      this.broken = reason;
+    }
+    if (!this.unavailableRecorded) {
+      if (input === undefined) {
+        this.unavailableRecorded = true;
+        RustMirror.fallbackLog.record({gameId: this.game.id, generation: this.game.generation, decision: 'rest of the game', reason: this.broken});
+      } else {
+        this.recordUnavailable(input, this.broken);
+      }
+    }
+    for (const bot of this.bots.values()) {
+      bot.close();
+    }
+    this.bots.clear();
   }
 
   /** A bot per strength, started on first use with the setup and all events so far; after a crash a new one. */
@@ -274,6 +331,7 @@ export class RustMirror {
   /** Ends the bots of a game that finished or was deleted; nothing happens for a game without a mirror. */
   public static closeGame(gameId: GameId): void {
     RustMirror.mirrors.get(gameId)?.close();
+    RustMirror.unavailable.delete(gameId);
   }
 
   /** The game is over: the bots end, the event file stays (analysis of finished games). */
@@ -283,17 +341,11 @@ export class RustMirror {
     }
     this.bots.clear();
     RustMirror.mirrors.delete(this.game.id);
+    RustMirror.unavailable.delete(this.game.id);
   }
 
   private giveUp(reason: string): void {
-    if (this.broken === undefined) {
-      this.broken = reason;
-      RustMirror.fallbackLog.record({gameId: this.game.id, generation: this.game.generation, decision: 'rest of the game', reason});
-    }
-    for (const bot of this.bots.values()) {
-      bot.close();
-    }
-    this.bots.clear();
+    this.markBroken(reason);
   }
 
   private enqueue<T>(work: () => Promise<T>): Promise<T> {

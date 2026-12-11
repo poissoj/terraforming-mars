@@ -2,7 +2,8 @@ import {expect} from 'chai';
 import {aiAdminSettings} from '../../src/server/ai/aiEngineChoice';
 import {serverSettingDefinition} from '../../src/common/admin/serverSettings';
 
-// Only the Rust AI plays: no .env value and no admin setting may bring back the TypeScript AI
+// Only the Rust AI starts new games: no .env value and no admin setting may bring back the TypeScript AI there.
+// (During a game, the TypeScript AI always stands in whenever the Rust AI has no answer: aiStandIns.spec.ts.)
 describe('Rust AI only', () => {
   const keys = ['AI_ENGINE', 'AI_TYPESCRIPT_FALLBACK'] as const;
   const previous: Record<string, string | undefined> = {};

@@ -46,6 +46,7 @@ describe('Rust AI fallback', () => {
     RustMirror.installed = () => true;
     RustMirror.eventDirectory = folder;
     RustMirror.fallbackLog = log;
+    RustMirror.resetUnavailableForTest();
     warn = console.warn;
     console.warn = () => {};
     extraWait = process.env.AI_RUST_EXTRA_WAIT_MS;
@@ -138,6 +139,27 @@ describe('Rust AI fallback', () => {
     const lines = fs.readFileSync(path.join(folder, `${game.id}.jsonl`), 'utf8').split('\n').filter((line) => line !== '');
     expect(lines).has.length(2);
     mirror.close();
+  });
+
+  it('records one fallback per game and leaves every decision to the TypeScript AI when the program is gone', async () => {
+    const {game, player, mirror} = mirrorOf();
+    RustMirror.installed = () => false;
+    expect(await mirror.decide(player, new SelectOption('Pass'), 'easy')).is.undefined;
+    expect(await mirror.decide(player, new SelectOption('Pass'), 'easy')).is.undefined;
+    const recent = log.summary().recent;
+    expect(recent).has.length(1);
+    expect(recent[0]).deep.include({gameId: game.id, reason: 'the Rust AI is not installed'});
+    mirror.close();
+  });
+
+  it('records one fallback per game when a Rust AI player has no mirror at all', () => {
+    const [game] = testGame(2);
+    const input = new SelectOption('Pass');
+    RustMirror.recordUnavailable(game, input, 'no Rust mirror for this game');
+    RustMirror.recordUnavailable(game, input, 'no Rust mirror for this game');
+    const recent = log.summary().recent;
+    expect(recent).has.length(1);
+    expect(recent[0]).deep.include({gameId: game.id, decision: 'option: Pass', reason: 'no Rust mirror for this game'});
   });
 
   it('plays the TypeScript AI\'s decision when the game refuses the Rust answer, and records it', () => {

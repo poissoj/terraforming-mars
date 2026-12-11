@@ -16,7 +16,6 @@ import {rustAiSupportFile} from './rust/rustAiSupportFile';
 import {startThinking, stopThinking} from './aiThinking';
 import {rustBotStrength} from '../../common/ai/rustBotStrength';
 import {AiStandIn, aiStandIns} from './aiStandIns';
-import {aiAdminSettings} from './aiEngineChoice';
 import {warnAggregated} from '../utils/aggregatedWarn';
 
 // Plays the moves of AI players on the server. Player.setWaitingFor reports every new input of
@@ -92,21 +91,24 @@ export function processWithFallback(player: Pick<IPlayer, 'process' | 'getWaitin
 type Choice = AiAnswer & {summary: ReturnType<typeof takeAiDecisionSummary>};
 
 async function choose(player: IPlayer, input: PlayerInput): Promise<Choice> {
-  // Rust AI players: the Rust bot's answer; without one (not installed, lost the game) the TS AI moves, unless the
-  // admin turned the TypeScript stand-in off (then the stand-ins of aiStandIns.ts answer)
+  // Rust AI players: the Rust bot's answer; without one (not installed, mirror gone, lost the game) the TypeScript AI
+  // decides, so a Rust AI player never falls back to the quick answer. Every missing Rust answer is recorded
+  // (rustFallbackLog), so the admin dashboard shows games the Rust AI no longer plays.
   if (player.aiEngine === 'rust') {
     // Analysis games: the bot also returns the options it weighed (values, trial games); otherwise only its move
     const analysisGame = player.game.gameOptions.aiAnalysis === true;
     const state = analysisGame ? snapshot(player) : undefined;
     const saveId = player.game.lastSaveId;
     const anchor = tsAnchor(player, input);
-    const answer = await RustMirror.of(player.game)?.decideTraced(player, input, player.aiLevel ?? 'normal', analysisGame, anchor);
+    const mirror = RustMirror.of(player.game);
+    const answer = await mirror?.decideTraced(player, input, player.aiLevel ?? 'normal', analysisGame, anchor);
     if (answer !== undefined) {
       const summary = state === undefined ? undefined : rustDecisionSummary(player, input, answer.traces, state, saveId);
       return {chosen: answer.response, fromRust: true, summary};
     }
-    if (!aiAdminSettings().typescriptFallback) {
-      return {chosen: undefined, fromRust: false, summary: undefined};
+    if (mirror === undefined) {
+      RustMirror.recordUnavailable(player.game, input,
+        RustMirror.installed() ? 'no Rust mirror for this game' : 'the Rust AI is not installed');
     }
   }
   let chosen: InputResponse | undefined;
@@ -178,9 +180,9 @@ async function decideAndMove(player: IPlayer, input: PlayerInput, minimumMillise
     await new Promise((resolve) => setTimeout(resolve, rest));
   }
   if (isCurrent(player, input)) {
-    // A refused Rust answer: the stand-ins decide (the TypeScript AI first, if allowed) and the fallback is recorded.
-    // Without a Rust answer the TypeScript AI already chose; it does not stand in for itself.
-    const standIns = aiStandIns(player, input, aiAdminSettings()).filter((standIn) => fromRust || standIn.name !== 'typescript');
+    // A refused Rust answer: the stand-ins decide (the TypeScript AI first) and the fallback is recorded.
+    // Without a Rust answer the TypeScript AI already chose here; it does not stand in for itself.
+    const standIns = aiStandIns(player, input).filter((standIn) => fromRust || standIn.name !== 'typescript');
     const onRustRefused = (reason: string) => RustMirror.of(player.game)?.recordFallback(input, reason);
     runWithAiDecision(player, summary, () => processWithFallback(player, input, {chosen, fromRust}, standIns, onRustRefused));
   }

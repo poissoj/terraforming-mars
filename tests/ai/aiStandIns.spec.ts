@@ -4,27 +4,39 @@ import {testGame} from '../TestGame';
 import {SelectOption} from '../../src/server/inputs/SelectOption';
 import {aiStandIns} from '../../src/server/ai/aiStandIns';
 import {processWithFallback} from '../../src/server/ai/aiDriver';
+import {DecisionRecord, setDecisionRecorder} from '../../src/server/ai/decisionTrace';
 import {InputResponse} from '../../src/common/inputs/InputResponse';
 import {PlayerInput} from '../../src/server/PlayerInput';
 
 describe('AI stand-ins', () => {
-  it('Rust AI players get the TypeScript AI first, then the quick answer', () => {
+  it('Rust AI players always get the TypeScript AI first, then the quick answer', () => {
     const [, player] = testGame(2);
     player.aiEngine = 'rust';
-    const names = aiStandIns(player, new SelectOption('Pass'), {engine: 'rust', typescriptFallback: true}).map((standIn) => standIn.name);
+    const names = aiStandIns(player, new SelectOption('Pass')).map((standIn) => standIn.name);
     expect(names).deep.eq(['typescript', 'quick']);
-  });
-
-  it('without the TypeScript stand-in a Rust AI player gets only the quick answer', () => {
-    const [, player] = testGame(2);
-    player.aiEngine = 'rust';
-    expect(aiStandIns(player, new SelectOption('Pass'), {engine: 'rust', typescriptFallback: false}).map((standIn) => standIn.name)).deep.eq(['quick']);
   });
 
   it('TypeScript AI players get only the quick answer (they already decided with the TypeScript AI)', () => {
     const [, player] = testGame(2);
     player.aiEngine = 'ts';
-    expect(aiStandIns(player, new SelectOption('Pass'), {engine: 'rust', typescriptFallback: true}).map((standIn) => standIn.name)).deep.eq(['quick']);
+    expect(aiStandIns(player, new SelectOption('Pass')).map((standIn) => standIn.name)).deep.eq(['quick']);
+  });
+
+  it('the TypeScript stand-in records its decision, so the game keeps its AI decision lines', () => {
+    const [game, player] = testGame(2);
+    player.aiEngine = 'rust';
+    player.aiLevel = 'normal';
+    const records: Array<DecisionRecord> = [];
+    setDecisionRecorder((record) => records.push(record));
+    try {
+      const standIn = aiStandIns(player, new SelectOption('Pass')).find((candidate) => candidate.name === 'typescript');
+      expect(standIn?.answer()).deep.eq({type: 'option'});
+    } finally {
+      setDecisionRecorder(undefined);
+    }
+    expect(records).has.length(1);
+    expect(records[0].gameId).eq(game.id);
+    expect(records[0].human).is.undefined;
   });
 
   it('plays the next stand-in when one has no answer or the game refuses it', () => {
