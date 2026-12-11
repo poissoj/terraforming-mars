@@ -23,6 +23,7 @@ import Card from '@/client/components/card/Card.vue';
 import {CardName} from '@/common/cards/CardName';
 import {CardModel} from '@/common/models/CardModel';
 import {CardOrderStorage} from '@/client/utils/CardOrderStorage';
+import {PlayerId} from '@/common/Types';
 import {reorderHandManually} from '@/client/utils/handSort';
 import {CardVisibility} from '@/client/utils/cardFilterState';
 
@@ -79,7 +80,7 @@ export default defineComponent({
       required: true,
     },
     playerId: {
-      type: String,
+      type: String as () => PlayerId,
       required: true,
     },
     // Card filter: hidden cards stay in the list (their place in the manual order is kept), only not shown

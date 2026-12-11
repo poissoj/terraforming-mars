@@ -3,6 +3,7 @@ import {CardModel} from '@/common/models/CardModel';
 import {CardName} from '@/common/cards/CardName';
 import {CardOrder, CardOrderStorage} from '@/client/utils/CardOrderStorage';
 import {SortOrder, sortCards} from '@/client/utils/SortOrder';
+import {PlayerId} from '@/common/Types';
 
 // Chosen sort order of the hand cards, shared by the hand tab and selection dialogs (e.g. selling):
 // sorting in one place shows the same order in all others. undefined = "Manual".
@@ -10,13 +11,13 @@ const currentSortOrder = ref<SortOrder | undefined>(undefined);
 // Own order before the first sort – "Manual" restores it. Not reactive: just a cache.
 let manualOrder: CardOrder | undefined;
 
-function writeOrder(playerId: string, cardNames: ReadonlyArray<CardName>): void {
+function writeOrder(playerId: PlayerId, cardNames: ReadonlyArray<CardName>): void {
   const order: CardOrder = {};
   cardNames.forEach((cardName, index) => order[cardName] = index + 1);
   CardOrderStorage.updateCardOrder(playerId, order);
 }
 
-function orderedHand(playerId: string, cards: ReadonlyArray<CardModel>): ReadonlyArray<CardModel> {
+function orderedHand(playerId: PlayerId, cards: ReadonlyArray<CardModel>): ReadonlyArray<CardModel> {
   return CardOrderStorage.getOrdered(CardOrderStorage.getCardOrder(playerId), cards);
 }
 
@@ -29,7 +30,7 @@ export function handSortOrder(): SortOrder | undefined {
  * Sorts the whole hand (`cards`) by `sortOrder` and stores the order.
  * undefined restores the own order from before the first sort; cards drawn since then go to the end.
  */
-export function sortHand(playerId: string, cards: ReadonlyArray<CardModel>, sortOrder: SortOrder | undefined): void {
+export function sortHand(playerId: PlayerId, cards: ReadonlyArray<CardModel>, sortOrder: SortOrder | undefined): void {
   const ordered = orderedHand(playerId, cards);
   if (sortOrder !== undefined) {
     if (currentSortOrder.value === undefined) {
@@ -48,7 +49,7 @@ export function sortHand(playerId: string, cards: ReadonlyArray<CardModel>, sort
 }
 
 /** Own order via drag & drop: clears the chosen sort order, the bar switches to "Manual". */
-export function reorderHandManually(playerId: string, cardNames: ReadonlyArray<CardName>): void {
+export function reorderHandManually(playerId: PlayerId, cardNames: ReadonlyArray<CardName>): void {
   currentSortOrder.value = undefined;
   manualOrder = undefined;
   writeOrder(playerId, cardNames);

@@ -60,7 +60,7 @@ export default defineComponent({
     pickedCards(): Array<CardModel> {
       return [
         ...this.playerView.pickedCorporationCard,
-        ...(this.game.gameOptions.expansions.prelude ? this.playerView.preludeCardsInHand : []),
+        ...this.playerView.preludeCardsInHand,
         ...(this.game.gameOptions.expansions.ceo ? this.playerView.ceoCardsInHand : []),
         ...this.playerView.cardsInHand,
       ];

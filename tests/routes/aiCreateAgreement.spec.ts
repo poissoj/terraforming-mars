@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {ApiCreateGame} from '../../src/server/routes/ApiCreateGame';
-import {rustOptionsText} from '../../src/server/ai/rust/rustSetup';
+import {banRustUnknownCards, rustOptionsText} from '../../src/server/ai/rust/rustSetup';
 import {aiEngineFor, aiSettingsOf} from '../../src/common/ai/aiCompatibility';
 import {RUST_ONLY} from '../../src/server/ai/aiEngineChoice';
 import {AI_OPTIONS, AiSupport, EMPTY_AI_SUPPORT} from '../../src/common/ai/aiSupportContract';
@@ -66,7 +66,10 @@ describe('AI create agreement: form check and Rust mirror', () => {
       if (formCheck.engine !== 'rust') {
         return;
       }
-      const mirror = rustOptionsText(ApiCreateGame.gameOptions(config, BoardName.THARSIS), config.players.length, MIRROR_SUPPORT.botFeatures);
+      // Like ApiCreateGame: cards the Rust catalog lacks leave the piles of games with AI seats
+      const options = ApiCreateGame.gameOptions(config, BoardName.THARSIS);
+      banRustUnknownCards(options);
+      const mirror = rustOptionsText(options, config.players.length, MIRROR_SUPPORT.botFeatures);
       expect(mirror, 'form says AI is fine, server refuses').not.to.have.property('unsupported');
     });
   }
