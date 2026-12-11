@@ -122,7 +122,7 @@ describe('drafting', () => {
       skipInitialShuffling: true,
       draftVariant: true,
     });
-    // Three cards in the pile and one discarded: the first player is dealt all four, the second none
+    // Three cards in the pile and one discarded: every player gets two cards, not four and none
     game.projectDeck.drawPile.splice(0);
     unshiftCards(game.projectDeck.drawPile, [CardName.ACQUIRED_COMPANY, CardName.CAPITAL, CardName.FISH]);
     game.projectDeck.discardPile.push(...cardsFromJSON([CardName.HACKERS]));
@@ -130,22 +130,15 @@ describe('drafting', () => {
     game.generation = 1;
     finishGeneration(game);
 
-    expect(draftSelection(player)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.CAPITAL, CardName.FISH, CardName.HACKERS]);
-    // Nothing to pick: before, this player got an input it could not answer and the game stood still
-    expect(otherPlayer.needsToDraft).is.false;
-    expect(otherPlayer.getWaitingFor()).not.instanceOf(SelectCard);
+    expect(draftSelection(player)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.CAPITAL]);
+    expect(draftSelection(otherPlayer)).deep.eq([CardName.FISH, CardName.HACKERS]);
 
     selectCard(player, CardName.CAPITAL);
-    // The hands move on: now only the other player has cards
-    expect(player.getWaitingFor()).is.undefined;
-    expect(draftSelection(otherPlayer)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.FISH, CardName.HACKERS]);
-
+    // The player may change their pick while the other one chooses.
+    expectReselect(player);
     selectCard(otherPlayer, CardName.FISH);
-    expect(otherPlayer.getWaitingFor()).is.undefined;
-    expect(draftSelection(player)).deep.eq([CardName.ACQUIRED_COMPANY, CardName.HACKERS]);
 
-    selectCard(player, CardName.HACKERS);
-    // The last card goes on to the other player, and the research phase starts
+    // The last cards go to the other player, and the research phase starts
     expect(game.phase).eq(Phase.RESEARCH);
     expect(draftSelection(player)).deep.eq([CardName.CAPITAL, CardName.HACKERS]);
     expect(draftSelection(otherPlayer)).deep.eq([CardName.FISH, CardName.ACQUIRED_COMPANY]);
