@@ -38,9 +38,10 @@ export type CardModuleLookup = (card: CardName) => GameModule | undefined;
 /**
  * Cards of expansions the Rust AI plays that its card catalog lacks: they count as unknown cards in the card lists.
  *
- * Head Start: off upstream until 0da3d71b2. The server also bans them from the piles (rustSetup.ts banRustUnknownCards).
+ * Head Start: off upstream until 0da3d71b2. Quantum Research: added upstream in 3e3455244. The server also bans
+ * them from the piles (rustSetup.ts banRustUnknownCards).
  */
-export const AI_UNKNOWN_CARDS: ReadonlySet<CardName> = new Set([CardName.HEAD_START]);
+export const AI_UNKNOWN_CARDS: ReadonlySet<CardName> = new Set([CardName.HEAD_START, CardName.QUANTUM_RESEARCH]);
 
 /** Looks up the expansion of a card for the AI check of card lists; undefined for the cards the AI does not know. */
 export function aiCardModuleOf(card: CardName, moduleOf: CardModuleLookup): GameModule | undefined {

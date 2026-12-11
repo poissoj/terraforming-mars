@@ -43,6 +43,7 @@ const NEUTRAL = new Set<string>([
 // every card of every pile (`setupOf`), and the bot refuses a setup with a card it does not know.
 const UNKNOWN_CARDS_DEALT: ReadonlyArray<{name: CardName, dealt: (options: GameOptions) => boolean}> = [
   {name: CardName.HEAD_START, dealt: (options) => options.promoCardsOption && options.preludeExtension},
+  {name: CardName.QUANTUM_RESEARCH, dealt: (options) => options.promoCardsOption},
 ];
 
 /** Bans the cards the Rust AI does not know from a game with Rust AI players; the other players don't get them either. */

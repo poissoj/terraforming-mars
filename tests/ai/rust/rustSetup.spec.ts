@@ -41,14 +41,30 @@ describe('rustOptionsText', () => {
       .deep.eq({unsupported: 'cards the AI does not know in customCorporations'});
   });
 
-  it('needs Head Start out of the piles once promo and prelude cards are in play', () => {
+  it('needs Head Start and Quantum Research out of the piles once promo cards are in play', () => {
     const promo = options({promoCardsOption: true});
-    expect(rustOptionsText(promo, 2, [], ['corpera', 'prelude', 'promo'])).deep.eq({unsupported: 'cards the AI does not know: Head Start'});
+    expect(rustOptionsText(promo, 2, [], ['corpera', 'prelude', 'promo']))
+      .deep.eq({unsupported: 'cards the AI does not know: Head Start, Quantum Research'});
     banRustUnknownCards(promo);
-    expect(promo.bannedCards).deep.eq([CardName.HEAD_START]);
+    expect(promo.bannedCards).deep.eq([CardName.HEAD_START, CardName.QUANTUM_RESEARCH]);
     expect(rustOptionsText(promo, 2, [], ['corpera', 'prelude', 'promo'])).deep.eq({text: 'promo'});
-    // Without promo cards Head Start is never dealt
+    // Without promo cards neither card is dealt
     expect(rustOptionsText(options({}), 2, [], ['corpera', 'prelude', 'promo'])).deep.eq({text: ''});
+  });
+
+  it('needs Quantum Research out of the piles without Prelude', () => {
+    const promoOnly = options({promoCardsOption: true, preludeExtension: false});
+    expect(rustOptionsText(promoOnly, 2, [], ['corpera', 'promo']))
+      .deep.eq({unsupported: 'cards the AI does not know: Quantum Research'});
+    banRustUnknownCards(promoOnly);
+    expect(rustOptionsText(promoOnly, 2, [], ['corpera', 'promo'])).deep.eq({text: 'noprelude,promo'});
+  });
+
+  it('refuses Quantum Research in a custom card list, which the banned cards do not reach', () => {
+    const custom = options({promoCardsOption: true, includedCards: [CardName.QUANTUM_RESEARCH]});
+    banRustUnknownCards(custom);
+    expect(rustOptionsText(custom, 2, [], ['corpera', 'prelude', 'promo']))
+      .deep.eq({unsupported: 'cards the AI does not know in includedCards'});
   });
 
   it('refuses Head Start in a custom prelude list, which the banned cards do not reach', () => {
