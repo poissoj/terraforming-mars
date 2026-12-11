@@ -497,7 +497,8 @@ describe('DeltaProjectExpansion', () => {
     ]) {
       it(`is given to every player and can be played with Prelude ${run.prelude ? 'enabled' : 'disabled'}`, () => {
         const [, p1, p2] = testGame(2, {
-          expansions: {deltaProject: true, prelude: run.prelude},
+          deltaProjectExpansion: true,
+          preludeExtension: run.prelude,
           skipInitialCardSelection: false,
           startingCorporations: 1,
           customCorporationsList: [CardName.HELION, CardName.ECOLINE],
