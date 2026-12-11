@@ -25,7 +25,7 @@ describe('ColoniesBoard', () => {
   });
 
   it('shows colony cubes on the slots and docked fleets', () => {
-    const colonies = [fakeColony(ColonyName.LUNA, {colonies: ['red'], visitor: 'red'})];
+    const colonies = [fakeColony(ColonyName.LUNA, {colonies: ['red'], visitors: ['red']})];
     const wrapper = mount(ColoniesBoard, {...globalConfig, props: {colonies, players}});
     expect(wrapper.find('.colonies-board__step--colony').exists()).is.true;
     expect(wrapper.find('.colonies-board__docked').text()).contains('Lena');

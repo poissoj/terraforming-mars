@@ -37,7 +37,7 @@
           <span class="trade-colony__offer-head">
             <span class="trade-colony__offer-planet">
               <ColonyPlanet :name="colony.model.name" />
-              <TradeShip v-if="colony.model.visitor !== undefined" class="trade-colony__offer-ship" :color="colony.model.visitor" :size="30" />
+              <TradeShip v-for="(visitor, index) in colony.model.visitors" :key="index" class="trade-colony__offer-ship" :color="visitor" :size="30" />
             </span>
             <b>{{ $t(colony.model.name) }}</b>
           </span>
@@ -211,7 +211,7 @@ export default defineComponent({
       const parts: Array<string> = [];
       if (!colony.model.isActive) {
         parts.push(translateText('inactive'));
-      } else if (colony.model.visitor !== undefined) {
+      } else if (colony.model.visitors.length > 0) {
         parts.push(translateText('taken'));
       } else if (colony.model.colonies.includes(this.playerView.thisPlayer.color)) {
         parts.push(translateText('+ your colony bonus'));
