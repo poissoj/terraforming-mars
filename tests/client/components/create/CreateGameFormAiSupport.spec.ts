@@ -53,7 +53,8 @@ describe('CreateGameForm and the AI support', () => {
     serverAnswers('typescript', true);
     const {vm} = await formWithAiSeat();
     expect(vm.aiCan('expansion', 'venus')).is.true;
-    expect(vm.aiCan('expansion', 'colonies')).is.false;
+    expect(vm.aiCan('expansion', 'colonies')).is.true;
+    expect(vm.aiCan('expansion', 'ares')).is.false;
     expect(vm.aiCan('board', BoardName.HELLAS)).is.true;
     expect(vm.aiCan('option', 'twoCorpsVariant')).is.false;
   });

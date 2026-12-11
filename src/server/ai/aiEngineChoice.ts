@@ -8,16 +8,16 @@ import {rustAiSupportFile} from './rust/rustAiSupportFile';
 import {cardModuleOf} from '../cards/cardModuleOf';
 
 /**
- * Only the Rust AI starts new games, on every server and without any setting that could change it: settings it cannot
- * play get no AI. AI_ENGINE and AI_TYPESCRIPT_FALLBACK in an old .env are ignored.
+ * The Rust AI plays the settings it can; every other setting the TypeScript AI can play gets the TypeScript AI instead
+ * of no AI at all. No server setting changes this: AI_ENGINE and AI_TYPESCRIPT_FALLBACK in an old .env are ignored.
  *
  * This decides who plays a new game, not who stands in during it: a game started with the Rust AI gives its decisions
  * to the TypeScript AI whenever the Rust AI has no answer (aiStandIns.ts, independent of this setting).
  */
-export const RUST_ONLY: AiAdminSettings = Object.freeze({engine: 'rust', typescriptFallback: false});
+export const RUST_WITH_TYPESCRIPT_FALLBACK: AiAdminSettings = Object.freeze({engine: 'rust', typescriptFallback: true});
 
 export function aiAdminSettings(): AiAdminSettings {
-  return RUST_ONLY;
+  return RUST_WITH_TYPESCRIPT_FALLBACK;
 }
 
 let rustAiSupportForTest: AiSupport | undefined = undefined;

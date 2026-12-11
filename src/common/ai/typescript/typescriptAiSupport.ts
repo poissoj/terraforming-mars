@@ -9,7 +9,7 @@ export const TYPESCRIPT_AI_SUPPORT: AiSupport = {
   version: 1,
   generated: undefined,
   botVersion: undefined,
-  expansions: ['corpera', 'promo', 'venus', 'prelude', 'prelude2'],
+  expansions: ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'],
   boards: Object.values(BoardName),
   // Merger: two corporations per player, the TypeScript AI only picks one
   options: AI_OPTIONS.filter((option) => option !== 'twoCorpsVariant'),

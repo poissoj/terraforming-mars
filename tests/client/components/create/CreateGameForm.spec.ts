@@ -71,9 +71,9 @@ function validateTwoPlayerGame(setup: (model: CreateGameModel) => void): Validat
 }
 
 describe('CreateGameForm', () => {
-  // Only the Rust AI plays; here it plays what the old AI could, so the AI seats of the form stay usable
+  // The Rust AI plays what the old AI could, so the AI seats of the form stay usable
   beforeEach(() => {
-    aiSupportInfo.value = {engine: 'rust', typescriptFallback: false, rust: TYPESCRIPT_AI_SUPPORT};
+    aiSupportInfo.value = {engine: 'rust', typescriptFallback: true, rust: TYPESCRIPT_AI_SUPPORT};
   });
   afterEach(() => resetAiSupport());
 
@@ -216,16 +216,16 @@ describe('CreateGameForm', () => {
     const vm = wrapper.vm;
     vm.humanPlayersCount = 1;
     vm.aiPlayersCount = 2;
-    vm.expansions.colonies = true;
+    vm.expansions.ares = true;
     await wrapper.vm.$nextTick();
     expect(vm.aiPlayersCount).eq(0);
-    expect(vm.aiBlockers).deep.eq([{kind: 'expansion', id: 'colonies'}]);
-    expect(vm.aiBlockerChips.map((chip: {label: string}) => chip.label)).deep.eq(['Colonies']);
+    expect(vm.aiBlockers).deep.eq([{kind: 'expansion', id: 'ares'}]);
+    expect(vm.aiBlockerChips.map((chip: {label: string}) => chip.label)).deep.eq(['Ares']);
     // Warning box instead of the AI count, with the chips of the blockers
     const chips = wrapper.find('.create-game-seat-warning').findComponent({name: 'AiSettingChips'});
-    expect(chips.props('chips').map((chip: {label: string}) => chip.label)).deep.eq(['Colonies']);
+    expect(chips.props('chips').map((chip: {label: string}) => chip.label)).deep.eq(['Ares']);
 
-    vm.expansions.colonies = false;
+    vm.expansions.ares = false;
     await wrapper.vm.$nextTick();
     expect(vm.aiBlockers).deep.eq([]);
     expect(wrapper.find('.create-game-seat-warning').exists()).is.false;

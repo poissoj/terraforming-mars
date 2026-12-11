@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {ApiCreateGame} from '../../src/server/routes/ApiCreateGame';
 import {banRustUnknownCards, rustOptionsText} from '../../src/server/ai/rust/rustSetup';
 import {aiEngineFor, aiSettingsOf} from '../../src/common/ai/aiCompatibility';
-import {RUST_ONLY} from '../../src/server/ai/aiEngineChoice';
+import {RUST_WITH_TYPESCRIPT_FALLBACK} from '../../src/server/ai/aiEngineChoice';
 import {AI_OPTIONS, AiSupport, EMPTY_AI_SUPPORT} from '../../src/common/ai/aiSupportContract';
 import {Expansion} from '../../src/common/cards/GameModule';
 import {BoardName} from '../../src/common/boards/BoardName';
@@ -62,7 +62,7 @@ function variants(): Array<{label: string, config: NewGameConfig}> {
 describe('AI create agreement: form check and Rust mirror', () => {
   for (const {label, config} of variants()) {
     it(`what the form allows, the server starts (${label})`, () => {
-      const formCheck = aiEngineFor(aiSettingsOf(config, BoardName.THARSIS), {rust: MIRROR_SUPPORT, typescript: EMPTY_AI_SUPPORT}, RUST_ONLY);
+      const formCheck = aiEngineFor(aiSettingsOf(config, BoardName.THARSIS), {rust: MIRROR_SUPPORT, typescript: EMPTY_AI_SUPPORT}, RUST_WITH_TYPESCRIPT_FALLBACK);
       if (formCheck.engine !== 'rust') {
         return;
       }

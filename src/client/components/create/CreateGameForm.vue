@@ -927,9 +927,9 @@ export default defineComponent({
     aiSupports(): {rust: AiSupport, typescript: AiSupport} {
       return {rust: aiSupportInfo.value?.rust ?? EMPTY_AI_SUPPORT, typescript: TYPESCRIPT_AI_SUPPORT};
     },
-    // Only the Rust AI plays; before the server's answer it counts as knowing nothing
+    // The server's choice (Rust where it can, the TypeScript AI for the rest); before its answer the Rust AI counts as knowing nothing
     aiAdmin(): AiAdminSettings {
-      return aiSupportInfo.value ?? {engine: 'rust', typescriptFallback: false};
+      return aiSupportInfo.value ?? {engine: 'rust', typescriptFallback: true};
     },
     // Same decision as the server (common/ai/aiCompatibility.ts)
     aiDecision(): AiEngineDecision {

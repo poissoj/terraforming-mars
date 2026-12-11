@@ -17,9 +17,8 @@ export function loadAiSupport(cache: 'default' | 'reload' = 'default'): Promise<
       if (response.ok) {
         const model = await response.json() as AiSupportModel;
         aiSupportInfo.value = {
-          // Only the Rust AI plays, whatever an older server answers
-          engine: 'rust',
-          typescriptFallback: false,
+          engine: model.engine,
+          typescriptFallback: model.typescriptFallback,
           rust: parseAiSupport(model.rust).support,
         };
       }

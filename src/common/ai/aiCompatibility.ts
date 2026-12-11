@@ -122,10 +122,10 @@ export function aiOptionsInEffect(config: NewGameConfig): Record<AiOption, boole
 export const AI_ENGINE_CHOICES = ['typescript', 'rust'] as const;
 export type AiEngineChoice = typeof AI_ENGINE_CHOICES[number];
 
-/** Admin settings that decide which AI plays (AI_ENGINE, AI_TYPESCRIPT_FALLBACK in the server's .env). */
+/** Which program plays new games, and whether the TypeScript AI takes the settings the Rust AI cannot play. */
 export type AiAdminSettings = {
   engine: AiEngineChoice;
-  /** True: settings the Rust AI cannot play get the TypeScript AI instead of no AI. Off unless set (AI_TYPESCRIPT_FALLBACK=true). */
+  /** True: settings the Rust AI cannot play get the TypeScript AI instead of no AI. */
   typescriptFallback: boolean;
 };
 

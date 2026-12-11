@@ -24,7 +24,7 @@ import {GameLoader} from '../../../src/server/database/GameLoader';
 import {OrOptions} from '../../../src/server/inputs/OrOptions';
 import {UndoActionOption} from '../../../src/server/inputs/UndoActionOption';
 import {aiEngineFor, aiSettingsOf} from '../../../src/common/ai/aiCompatibility';
-import {RUST_ONLY} from '../../../src/server/ai/aiEngineChoice';
+import {RUST_WITH_TYPESCRIPT_FALLBACK} from '../../../src/server/ai/aiEngineChoice';
 import {AiSupport, EMPTY_AI_SUPPORT, parseAiSupport} from '../../../src/common/ai/aiSupportContract';
 import {BoardName} from '../../../src/common/boards/BoardName';
 import {Phase} from '../../../src/common/Phase';
@@ -165,7 +165,7 @@ describeWithBot('Rust AI end to end: every setup the form allows plays to the en
       const boards = support.boards.length > 0 ? support.boards.map(boardOf) : [BoardName.THARSIS];
       const board = testCase.board ?? boards[0];
       const config = testCase.config;
-      const formCheck = aiEngineFor(aiSettingsOf(config, board, cardModuleOf), {rust: support, typescript: EMPTY_AI_SUPPORT}, RUST_ONLY);
+      const formCheck = aiEngineFor(aiSettingsOf(config, board, cardModuleOf), {rust: support, typescript: EMPTY_AI_SUPPORT}, RUST_WITH_TYPESCRIPT_FALLBACK);
       if (formCheck.engine !== 'rust') {
         // The form does not offer the AI here: nothing the user could start
         expect(testCase.mustOfferAi, `form refuses the AI: ${formCheck.reasons.map((reason) => reason.kind + ' ' + reason.id).join(', ')}`).to.not.eq(true);

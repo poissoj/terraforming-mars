@@ -271,7 +271,8 @@ describe('ApiCreateGame', () => {
 
   it('refuses AI players the Rust mirror cannot play instead of handing them to the TypeScript AI', async () => {
     apiCreateGame = new ApiCreateGame([{limit: 99999, perMs: 1}], () => ({engine: 'rust', reasons: []}));
-    await postConfig({...withAi(), customCorporationsList: [CardName.APHRODITE]});
+    // A card the Rust AI never knows, whatever bot is installed on this machine (aiSetupLimits.ts)
+    await postConfig({...withAi(), customCorporationsList: [CardName.HEAD_START]});
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('AI players are not available with: cards the AI does not know in customCorporations');
   });
@@ -280,14 +281,17 @@ describe('ApiCreateGame', () => {
     // Das Formular setzt den Schalter beim Initial-Draft auch ohne CEO-Erweiterung auf an
     apiCreateGame = new ApiCreateGame([{limit: 99999, perMs: 1}], () => ({engine: 'rust', reasons: []}));
     await postConfig({...withAi(), initialDraft: true, ceosDraftVariant: true});
-    expect(res.content).not.contains('ceosDraftVariant');
+    expect(res.statusCode).eq(statusCode.ok);
+    const game = await scaffolding.ctx.gameLoader.getGame((JSON.parse(res.content) as SimpleGameModel).id);
+    expect(game!.gameOptions.ceosDraftVariant).is.false;
   });
 
-  it('never seats the TypeScript AI, even when a decision names it', async () => {
+  it('seats the TypeScript AI where the Rust AI cannot play the settings', async () => {
     apiCreateGame = new ApiCreateGame([{limit: 99999, perMs: 1}], () => ({engine: 'typescript', reasons: [{kind: 'expansion', id: 'venus'}]}));
     await postConfig(withAi());
-    expect(res.statusCode).eq(statusCode.badRequest);
-    expect(res.content).contains('AI players are not available with: expansion venus');
+    expect(res.statusCode).eq(statusCode.ok);
+    const game = await scaffolding.ctx.gameLoader.getGame((JSON.parse(res.content) as SimpleGameModel).id);
+    expect(game!.players.find((player) => player.aiLevel !== undefined)!.aiEngine).eq('ts');
   });
 
   // Issues one create-game POST against `handler`, using fresh request/response objects,

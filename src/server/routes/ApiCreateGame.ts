@@ -260,20 +260,22 @@ export class ApiCreateGame extends Handler {
     const aiPlayers = players.filter((player) => player.aiLevel !== undefined);
     if (aiPlayers.length > 0) {
       const decision = this.decideAiEngine(gameReq, gameOptions.boardName);
-      // Only the Rust AI plays: any other decision gets no AI seats at all
-      if (decision.engine !== 'rust') {
-        throw RouteError.badRequest(`AI players are not available with: ${decision.reasons.map(aiBlockerText).join(', ') || 'this server (no Rust AI installed)'}`);
+      if (decision.engine === 'none') {
+        throw RouteError.badRequest(`AI players are not available with: ${decision.reasons.map(aiBlockerText).join(', ') || 'this server (no AI installed)'}`);
       }
-      banRustUnknownCards(gameOptions);
-      // The setup check of the Rust mirror is the last word: what it refuses gets no AI, never a silent TypeScript AI
-      const mirror = decision.engine === 'rust' ? rustOptionsText(gameOptions, players.length) : undefined;
-      if (mirror !== undefined && 'unsupported' in mirror) {
-        throw RouteError.badRequest(`AI players are not available with: ${mirror.unsupported}`);
+      if (decision.engine === 'rust') {
+        banRustUnknownCards(gameOptions);
+        // The setup check of the Rust mirror is the last word: what it refuses gets no AI, never a silent TypeScript AI
+        const mirror = rustOptionsText(gameOptions, players.length);
+        if ('unsupported' in mirror) {
+          throw RouteError.badRequest(`AI players are not available with: ${mirror.unsupported}`);
+        }
+        if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
+          throw RouteError.badRequest('AI players are not available with: a copied game');
+        }
       }
-      if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
-        throw RouteError.badRequest('AI players are not available with: a copied game');
-      }
-      aiPlayers.forEach((player) => player.aiEngine = 'rust');
+      // What the Rust AI cannot play went to the TypeScript AI (aiEngineFor): the form said so before the start
+      aiPlayers.forEach((player) => player.aiEngine = decision.engine === 'rust' ? 'rust' : 'ts');
     }
 
     try {
@@ -295,10 +297,10 @@ export class ApiCreateGame extends Handler {
       const name = typeof gameReq.name === 'string' ? gameReq.name.trim().slice(0, GAME_NAME_MAX_LENGTH) : undefined;
       game = startGame(players, () => Game.newInstance(gameId, players, players[firstPlayerIdx], spectatorId, gameOptions, StrongRandom.newInstance(), boardRng, name));
     }
-    // a cloned game cannot be mirrored by the Rust AI (its setup lies in the past): TS AI
+    // a cloned game cannot be mirrored by the Rust AI (its setup lies in the past): its AI players use the TypeScript AI
     if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
-      players.forEach((player) => {
-        player.aiEngine = undefined;
+      aiPlayers.forEach((player) => {
+        player.aiEngine = 'ts';
         player.aiVersion = undefined;
       });
     }

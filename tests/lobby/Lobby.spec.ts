@@ -28,7 +28,7 @@ function config(seats: Array<'human' | 'ai'>): NewGameConfig {
 }
 
 describe('Lobby', () => {
-  // Only the Rust AI plays; the tests have no Rust program, so it gets a support list of its own
+  // These tests have no Rust program, so the Rust AI checks with the TypeScript AI's support list
   before(() => setRustAiSupportForTest(TYPESCRIPT_AI_SUPPORT));
   after(() => setRustAiSupportForTest(undefined));
 
@@ -173,9 +173,9 @@ describe('Lobby', () => {
   });
 
   it('refuses AI seats for settings the AI cannot handle', async () => {
-    const withColonies = config(['human', 'human']);
-    withColonies.expansions = {...withColonies.expansions, colonies: true};
-    const room = await lobby.open(HOST, profile('Ann'), '', true, withColonies, starter);
+    const withAres = config(['human', 'human']);
+    withAres.expansions = {...withAres.expansions, ares: true};
+    const room = await lobby.open(HOST, profile('Ann'), '', true, withAres, starter);
     for (const action of [() => lobby.seatAi(HOST, room.id, 1, starter), () => lobby.fillWithAi(HOST, room.id, starter)]) {
       try {
         await action();
